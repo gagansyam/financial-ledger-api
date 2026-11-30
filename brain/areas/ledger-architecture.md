@@ -17,3 +17,4 @@ Responsible for maintaining the immutable ledger, transaction boundaries, balanc
 * [[resources/double-entry-accounting-principles|Double-Entry Accounting Principles]]
 * [[resources/audit-trail-immutability-patterns|Audit Trail Immutability Patterns]]
 * [[resources/reconciliation-algorithms-accounting|Reconciliation Algorithms in Accounting Engines]]
+* [[resources/sqlite-wal-performance-and-contract-testing|SQLite WAL Performance Under Synchronous Full and Live OpenAPI Contract Testing]]
