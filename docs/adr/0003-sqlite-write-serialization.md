@@ -31,7 +31,7 @@ SQLite allows one writer at a time. A deferred transaction that reads a balance 
 
 ## Consequences
 
-* Write throughput is bounded by one writer. A transfer is a handful of indexed statements plus an fsync; 100 transfers/second (NFR-PERF-2) is within reach on an SSD and will be measured in Stage 3.
+* Write throughput is bounded by one writer. A transfer is a handful of indexed statements plus an fsync. The Stage 4 performance runs showed the per-commit fsync, multiplied by the queue of 20 clients, put transfer p95 above the NFR-PERF-1 target; ADR-0013 keeps this design (one writer, fair lock, `BEGIN IMMEDIATE`, WAL and `synchronous=FULL`) and changes only how commits are issued, sharing one commit between the writes queued at that moment.
 * The in-process lock is valid only because A-2 forbids a second process; a second process would still be safe (SQLite's own lock and the busy timeout apply) but could see 503s.
 * Verified by `SqliteDatabaseTest` (pragmas on writer and readers, commit, rollback, read-only readers, lock timeout, snapshot isolation) and, in Stage 3, contended-transfer and fault-injection tests.
 
