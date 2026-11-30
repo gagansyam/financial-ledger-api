@@ -19,6 +19,8 @@ import org.ledgerapi.application.ReconciliationService.Report;
 import org.ledgerapi.application.TransferService.TransferRequest;
 import org.ledgerapi.domain.Principal;
 import org.ledgerapi.testing.ServiceFixture;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 
 /**
  * A process killed in the middle of transfers leaves a consistent ledger, and retrying the
@@ -34,6 +36,29 @@ class CrashRecoveryTest {
     return Files.readAllLines(log, StandardCharsets.UTF_8).stream()
         .filter(l -> l.startsWith(prefix))
         .count();
+  }
+
+  /**
+   * Opens the database left by the killed worker and runs the integrity check. Windows can keep a
+   * killed process's WAL and shared-memory mappings for a short time after it exits, so an I/O
+   * error on this first open is retried until the mappings are gone; any other error fails.
+   */
+  private static String integrityCheck(Path file) throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (true) {
+      try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file);
+          Statement s = c.createStatement();
+          ResultSet rs = s.executeQuery("PRAGMA integrity_check")) {
+        assertThat(rs.next()).isTrue();
+        return rs.getString(1);
+      } catch (SQLiteException e) {
+        boolean ioError = (e.getResultCode().code & 0xff) == SQLiteErrorCode.SQLITE_IOERR.code;
+        if (!ioError || System.nanoTime() > deadline) {
+          throw e;
+        }
+        Thread.sleep(100);
+      }
+    }
   }
 
   @RepeatedTest(3)
@@ -74,12 +99,7 @@ class CrashRecoveryTest {
     assertThat(done).isGreaterThanOrEqualTo(40);
     assertThat(lastBegun).isNotNull();
 
-    try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file);
-        Statement s = c.createStatement();
-        ResultSet rs = s.executeQuery("PRAGMA integrity_check")) {
-      assertThat(rs.next()).isTrue();
-      assertThat(rs.getString(1)).isEqualTo("ok");
-    }
+    assertThat(integrityCheck(file)).isEqualTo("ok");
 
     try (ServiceFixture f = ServiceFixture.randomIds(file)) {
       Report before = f.reconciliation.reconcile();
