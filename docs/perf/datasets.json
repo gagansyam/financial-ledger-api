@@ -1,0 +1,20 @@
+{
+  "note": "Datasets built once by scripts/perf_run.py (LedgerPerf seed) with the same jar and seed; later runs start from copies of these files.",
+  "jarSha256": "4ba9426c009afcaba8336f4eceef41e884ce29ea568185b19df1fe3b0b925f96",
+  "base": {
+    "users": 10000,
+    "wallets": 20000,
+    "transactions": 50000,
+    "entries": 100000,
+    "seed": 20261129,
+    "seconds": 184.347343314
+  },
+  "large": {
+    "users": 10000,
+    "wallets": 20000,
+    "transactions": 500000,
+    "entries": 1000000,
+    "seed": 20261129,
+    "seconds": 579.438146595
+  }
+}

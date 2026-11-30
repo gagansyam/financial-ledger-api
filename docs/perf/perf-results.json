@@ -1,0 +1,217 @@
+{
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1360P",
+    "logicalCores": 16,
+    "ramGiB": 7.6,
+    "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "filesystem": [
+      "/dev/sdd       ext4 1055762868 99038888 903020508  10% /"
+    ],
+    "java": [
+      "openjdk version \"21.0.13.1\" 2026-11-17",
+      "OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)",
+      "OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)"
+    ],
+    "jvmOptions": "defaults (no -X flags)",
+    "build": "shaded jar from ./mvnw -B package (production build), run from the work directory",
+    "jarSha256": "4ba9426c009afcaba8336f4eceef41e884ce29ea568185b19df1fe3b0b925f96",
+    "javalin": "6.7.0",
+    "sqliteJdbc": "3.53.2.1",
+    "sqliteSettings": "WAL, synchronous=FULL, foreign_keys=ON, busy_timeout=5000, cache_size=-65536, temp_store=MEMORY, wal_autocheckpoint=10000, single writer with group commit (ADR-0013)",
+    "commit": "b2f425f",
+    "workingTreeClean": false
+  },
+  "seed": 20261129,
+  "targets": {
+    "transferP95Ms": 100.0,
+    "readP95Ms": 50.0,
+    "throughputPerSecond": 100.0,
+    "reconcileSeconds": 10.0,
+    "startupSeconds": 5.0
+  },
+  "settings": {
+    "clients": 20,
+    "warmupSeconds": 30,
+    "measuredSeconds": 120,
+    "repeats": 3,
+    "sessionLifetimeMinutes": 1440,
+    "maxLoad": 3.0
+  },
+  "baseDatabaseBytes": 134479872,
+  "transfer": {
+    "mode": "transfer",
+    "clients": 20,
+    "warmupSeconds": 30,
+    "durationSeconds": 120,
+    "seed": 20261129,
+    "successful": 116585,
+    "throughputPerSecond": 971.5416666666666,
+    "p50Ms": 14.990559,
+    "p95Ms": 49.595308,
+    "p99Ms": 82.839321,
+    "maxMs": 240.498891,
+    "serverErrors": 0,
+    "failures": {},
+    "finalReconciliation": {
+      "seconds": 5.329,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 364154,
+      "transactionCount": 182077,
+      "discrepancies": 0
+    },
+    "phase": {
+      "loadAverageBefore": [
+        2.64,
+        4.58,
+        4.6
+      ],
+      "elapsedSeconds": 170.14,
+      "wallSeconds": 175.03,
+      "clockDriftSeconds": 0.08
+    }
+  },
+  "read": {
+    "mode": "read",
+    "clients": 20,
+    "warmupSeconds": 30,
+    "durationSeconds": 120,
+    "seed": 20261129,
+    "successful": 406592,
+    "throughputPerSecond": 3388.266666666667,
+    "p50Ms": 5.370666,
+    "p95Ms": 11.090205,
+    "p99Ms": 15.848706,
+    "maxMs": 58.45527,
+    "serverErrors": 0,
+    "failures": {},
+    "finalReconciliation": {
+      "seconds": 2.008,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 100000,
+      "transactionCount": 50000,
+      "discrepancies": 0
+    },
+    "phase": {
+      "loadAverageBefore": [
+        2.74,
+        4.1,
+        4.43
+      ],
+      "elapsedSeconds": 161.57,
+      "wallSeconds": 166.46,
+      "clockDriftSeconds": 0.17
+    }
+  },
+  "reconcileBase": [
+    {
+      "seconds": 1.307,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 100000,
+      "transactionCount": 50000,
+      "discrepancies": 0
+    },
+    {
+      "seconds": 1.042,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 100000,
+      "transactionCount": 50000,
+      "discrepancies": 0
+    },
+    {
+      "seconds": 1.111,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 100000,
+      "transactionCount": 50000,
+      "discrepancies": 0
+    }
+  ],
+  "reconcilePhase": {
+    "loadAverageBefore": [
+      2.8,
+      5.17,
+      4.97
+    ],
+    "elapsedSeconds": 3.46,
+    "wallSeconds": 3.46,
+    "clockDriftSeconds": 0.1
+  },
+  "largeDatabaseBytes": 1240768512,
+  "startupSeconds": [
+    2.774,
+    1.856,
+    1.967
+  ],
+  "startupPhase": {
+    "loadAverageBefore": [
+      2.66,
+      5.1,
+      4.94
+    ],
+    "elapsedSeconds": 28.76,
+    "wallSeconds": 29.72,
+    "clockDriftSeconds": 0.12
+  },
+  "large": {
+    "mode": "transfer",
+    "clients": 20,
+    "warmupSeconds": 5,
+    "durationSeconds": 30,
+    "seed": 20261129,
+    "successful": 32036,
+    "throughputPerSecond": 1067.8666666666666,
+    "p50Ms": 15.481999,
+    "p95Ms": 27.498881,
+    "p99Ms": 107.516662,
+    "maxMs": 204.246317,
+    "serverErrors": 0,
+    "failures": {},
+    "finalReconciliation": {
+      "seconds": 18.93,
+      "httpStatus": 200,
+      "status": "CONSISTENT",
+      "entryCount": 1069718,
+      "transactionCount": 534859,
+      "discrepancies": 0
+    },
+    "phase": {
+      "loadAverageBefore": [
+        2.15,
+        4.74,
+        4.83
+      ],
+      "elapsedSeconds": 72.69,
+      "wallSeconds": 74.62,
+      "clockDriftSeconds": 0.2
+    }
+  },
+  "clockRate": 1.0292,
+  "realTime": {
+    "transferP95Ms": 51.05,
+    "readP95Ms": 11.41,
+    "throughputPerSecond": 943.94,
+    "reconcileSeconds": [
+      1.345,
+      1.072,
+      1.143
+    ],
+    "startupSeconds": [
+      2.855,
+      1.91,
+      2.025
+    ]
+  },
+  "checks": {
+    "NFR-PERF-1 transfer p95": true,
+    "NFR-PERF-1 wallet read p95": true,
+    "NFR-PERF-2 throughput": true,
+    "NFR-PERF-3 reconcile": true,
+    "NFR-PERF-4 large dataset": true,
+    "NFR-PERF-5 startup": true,
+    "every run CONSISTENT": true
+  }
+}

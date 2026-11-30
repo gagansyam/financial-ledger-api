@@ -1,0 +1,24 @@
+14:37:28 PERF-1/2 transfer load
+14:40:19 load average before phase: [2.64, 4.58, 4.6]
+14:43:15 {"mode": "transfer", "clients": 20, "warmupSeconds": 30, "durationSeconds": 120, "seed": 20261129, "successful": 116585, "throughputPerSecond": 971.5416666666666, "p50Ms": 14.990559, "p95Ms": 49.595308, "p99Ms": 82.839321, "maxMs": 240.498891, "serverErrors": 0, "failures": {}, "finalReconciliation": {"seconds": 5.329, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 364154, "transactionCount": 182077, "discrepancies": 0}, "phase": {"loadAverageBefore": [2.64, 4.58, 4.6], "elapsedSeconds": 170.14, "wallSeconds": 175.03}}
+14:43:15 PERF-1 wallet read load
+14:43:57 load average before phase: [2.74, 4.1, 4.43]
+14:46:43 {"mode": "read", "clients": 20, "warmupSeconds": 30, "durationSeconds": 120, "seed": 20261129, "successful": 406592, "throughputPerSecond": 3388.266666666667, "p50Ms": 5.370666, "p95Ms": 11.090205, "p99Ms": 15.848706, "maxMs": 58.45527, "serverErrors": 0, "failures": {}, "finalReconciliation": {"seconds": 2.008, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 100000, "transactionCount": 50000, "discrepancies": 0}, "phase": {"loadAverageBefore": [2.74, 4.1, 4.43], "elapsedSeconds": 161.57, "wallSeconds": 166.46}}
+14:46:43 PERF-3 reconciliation of the base dataset
+14:48:09 load average before phase: [2.8, 5.17, 4.97]
+14:48:13 [{"seconds": 1.307, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 100000, "transactionCount": 50000, "discrepancies": 0}, {"seconds": 1.042, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 100000, "transactionCount": 50000, "discrepancies": 0}, {"seconds": 1.111, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 100000, "transactionCount": 50000, "discrepancies": 0}]
+14:48:13 PERF-5 startup on the large dataset
+14:48:13 load average before phase: [2.66, 5.1, 4.94]
+14:48:42 [2.774, 1.856, 1.967]
+14:48:42 PERF-4 functional check on the large dataset
+14:48:44 load average before phase: [2.15, 4.74, 4.83]
+14:49:58 {"mode": "transfer", "clients": 20, "warmupSeconds": 5, "durationSeconds": 30, "seed": 20261129, "successful": 32036, "throughputPerSecond": 1067.8666666666666, "p50Ms": 15.481999, "p95Ms": 27.498881, "p99Ms": 107.516662, "maxMs": 204.246317, "serverErrors": 0, "failures": {}, "finalReconciliation": {"seconds": 18.93, "httpStatus": 200, "status": "CONSISTENT", "entryCount": 1069718, "transactionCount": 534859, "discrepancies": 0}, "phase": {"loadAverageBefore": [2.15, 4.74, 4.83], "elapsedSeconds": 72.69, "wallSeconds": 74.62}}
+14:49:58 clock rate 1.0292; real-time values {"transferP95Ms": 51.05, "readP95Ms": 11.41, "throughputPerSecond": 943.94, "reconcileSeconds": [1.345, 1.072, 1.143], "startupSeconds": [2.855, 1.91, 2.025]}
+[PASS] NFR-PERF-1 transfer p95
+[PASS] NFR-PERF-1 wallet read p95
+[PASS] NFR-PERF-2 throughput
+[PASS] NFR-PERF-3 reconcile
+[PASS] NFR-PERF-4 large dataset
+[PASS] NFR-PERF-5 startup
+[PASS] every run CONSISTENT
+results: $WORK/out/perf-results.json
