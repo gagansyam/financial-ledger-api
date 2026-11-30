@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.RepeatedTest;
@@ -39,25 +40,40 @@ class CrashRecoveryTest {
   }
 
   /**
-   * Opens the database left by the killed worker and runs the integrity check. Windows can keep a
-   * killed process's WAL and shared-memory mappings for a short time after it exits, so an I/O
-   * error on this first open is retried until the mappings are gone; any other error fails.
+   * Opens the database left by the killed worker. Windows can keep a killed process's WAL and
+   * shared-memory mappings for a short time after it exits, so an SQLite I/O error on an open is
+   * retried until the mappings are gone; any other error fails at once.
    */
-  private static String integrityCheck(Path file) throws Exception {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+  private static <T> T openAfterKill(Callable<T> open) throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
     while (true) {
-      try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file);
-          Statement s = c.createStatement();
-          ResultSet rs = s.executeQuery("PRAGMA integrity_check")) {
-        assertThat(rs.next()).isTrue();
-        return rs.getString(1);
-      } catch (SQLiteException e) {
-        boolean ioError = (e.getResultCode().code & 0xff) == SQLiteErrorCode.SQLITE_IOERR.code;
-        if (!ioError || System.nanoTime() > deadline) {
+      try {
+        return open.call();
+      } catch (Exception e) {
+        if (!isIoError(e) || System.nanoTime() > deadline) {
           throw e;
         }
-        Thread.sleep(100);
+        Thread.sleep(200);
       }
+    }
+  }
+
+  private static boolean isIoError(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      if (t instanceof SQLiteException s
+          && (s.getResultCode().code & 0xff) == SQLiteErrorCode.SQLITE_IOERR.code) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static String integrityCheck(Path file) throws Exception {
+    try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file);
+        Statement s = c.createStatement();
+        ResultSet rs = s.executeQuery("PRAGMA integrity_check")) {
+      assertThat(rs.next()).isTrue();
+      return rs.getString(1);
     }
   }
 
@@ -99,9 +115,9 @@ class CrashRecoveryTest {
     assertThat(done).isGreaterThanOrEqualTo(40);
     assertThat(lastBegun).isNotNull();
 
-    assertThat(integrityCheck(file)).isEqualTo("ok");
+    assertThat(openAfterKill(() -> integrityCheck(file))).isEqualTo("ok");
 
-    try (ServiceFixture f = ServiceFixture.randomIds(file)) {
+    try (ServiceFixture f = openAfterKill(() -> ServiceFixture.randomIds(file))) {
       Report before = f.reconciliation.reconcile();
       assertThat(before.consistent()).as("%s", before.discrepancies()).isTrue();
       long transfersBefore = before.transactionCount() - 1;
