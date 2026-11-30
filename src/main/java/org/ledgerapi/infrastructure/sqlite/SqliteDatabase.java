@@ -4,13 +4,18 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.ledgerapi.provider.StorageBusyException;
@@ -26,10 +31,18 @@ import org.sqlite.SQLiteException;
  * <p>One writer connection, guarded by a fair in-process lock, runs every write inside {@code BEGIN
  * IMMEDIATE}. A small pool of read-only connections serves consistent WAL snapshots without the
  * write lock (FR-3.4, FR-3.7). Every connection uses WAL, {@code synchronous=FULL}, foreign keys
- * and a 5000 ms busy timeout.
+ * and a 5000 ms busy timeout, a 64 MiB page cache and in-memory temp storage, and keeps its
+ * prepared statements for reuse.
+ *
+ * <p>Writes use group commit (ADR-0013): callers queue their work, and whichever caller holds the
+ * write lock runs every queued work in FIFO order inside one transaction, each in its own {@code
+ * SAVEPOINT}, then commits once. A failing work rolls back only its savepoint; a failed commit
+ * fails every work in the batch. No caller returns before the commit that holds its changes, so
+ * each write stays atomic and durable while the fsync cost is shared (NFR-PERF-1, NFR-PERF-2).
  */
 public final class SqliteDatabase implements StorageProbe, AutoCloseable {
   public static final int BUSY_TIMEOUT_MS = 5_000;
+  static final int MAX_BATCH = 64;
 
   /** A unit of work executed on a connection inside one SQLite transaction. */
   @FunctionalInterface
@@ -40,7 +53,10 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
   private final Connection writer;
   private final BlockingQueue<Connection> readers;
   private final List<Connection> allReaders;
+  private final Map<Connection, Map<String, PreparedStatement>> statementCaches =
+      new IdentityHashMap<>();
   private final ReentrantLock writeLock = new ReentrantLock(true);
+  private final ConcurrentLinkedQueue<PendingWrite<?>> pending = new ConcurrentLinkedQueue<>();
   private final long lockTimeoutMillis;
   private volatile boolean closed;
 
@@ -49,6 +65,10 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
     this.allReaders = List.copyOf(readers);
     this.readers = new ArrayBlockingQueue<>(readers.size(), true, readers);
     this.lockTimeoutMillis = lockTimeout.toMillis();
+    this.statementCaches.put(writer, new HashMap<>());
+    for (Connection reader : readers) {
+      this.statementCaches.put(reader, new HashMap<>());
+    }
   }
 
   public static SqliteDatabase open(Path file, int readPoolSize, Duration lockTimeout) {
@@ -65,6 +85,9 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
     List<Connection> readers = new ArrayList<>();
     try {
       writer = writerConfig().createConnection(url);
+      try (Statement s = writer.createStatement()) {
+        s.execute("PRAGMA wal_autocheckpoint = 10000");
+      }
       for (int i = 0; i < readPoolSize; i++) {
         readers.add(readerConfig().createConnection(url));
       }
@@ -81,6 +104,8 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
     config.setSynchronous(SQLiteConfig.SynchronousMode.FULL);
     config.enforceForeignKeys(true);
     config.setBusyTimeout(BUSY_TIMEOUT_MS);
+    config.setCacheSize(-65536);
+    config.setTempStore(SQLiteConfig.TempStore.MEMORY);
     return config;
   }
 
@@ -99,33 +124,106 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
   }
 
   /**
-   * Runs {@code work} in one {@code BEGIN IMMEDIATE} transaction and commits before returning. Any
-   * exception rolls back every change. Throws {@link StorageBusyException} when the write lock is
-   * not obtained within the lock timeout.
+   * Runs {@code work} in a {@code BEGIN IMMEDIATE} transaction and commits before returning. Any
+   * exception rolls back every change the work made. Throws {@link StorageBusyException} when the
+   * write lock is not obtained within the lock timeout; the work has then not run.
    */
   public <T> T write(Work<T> work) {
     ensureOpen();
-    acquireWriteLock();
+    PendingWrite<T> mine = new PendingWrite<>(work);
+    pending.add(mine);
+    acquireWriteLock(mine);
     try {
-      try {
-        writer.setAutoCommit(false);
-      } catch (SQLException e) {
-        throw translate(e);
-      }
-      try {
-        T result = work.execute(writer);
-        writer.commit();
-        return result;
-      } catch (SQLException e) {
-        rollbackQuietly(writer);
-        throw translate(e);
-      } catch (RuntimeException | Error e) {
-        rollbackQuietly(writer);
-        throw e;
+      while (!mine.done) {
+        runBatch();
       }
     } finally {
-      resetAutoCommit(writer);
       writeLock.unlock();
+    }
+    return mine.outcome();
+  }
+
+  /** Number of writes waiting for the write lock; used by tests. */
+  int queuedWrites() {
+    return pending.size();
+  }
+
+  /** Runs the queued work of every waiting writer in one transaction and one commit. */
+  private void runBatch() {
+    List<PendingWrite<?>> batch = new ArrayList<>();
+    for (PendingWrite<?> next; batch.size() < MAX_BATCH && (next = pending.poll()) != null; ) {
+      batch.add(next);
+    }
+    try {
+      writer.setAutoCommit(false);
+      for (PendingWrite<?> item : batch) {
+        execute("SAVEPOINT batch_item");
+        if (item.run(writer)) {
+          execute("RELEASE batch_item");
+        } else {
+          execute("ROLLBACK TO batch_item");
+          execute("RELEASE batch_item");
+        }
+      }
+      writer.commit();
+    } catch (SQLException e) {
+      rollbackQuietly(writer);
+      RuntimeException failure = translate(e);
+      batch.forEach(item -> item.abort(failure));
+    } catch (RuntimeException | Error e) {
+      rollbackQuietly(writer);
+      batch.forEach(item -> item.abort(e));
+    } finally {
+      resetAutoCommit(writer);
+      batch.forEach(item -> item.done = true);
+    }
+  }
+
+  private void execute(String sql) throws SQLException {
+    try (Statement statement = writer.createStatement()) {
+      statement.execute(sql);
+    }
+  }
+
+  /** One caller's work and its outcome; fields are guarded by the write lock. */
+  private static final class PendingWrite<T> {
+    private final Work<T> work;
+    private T value;
+    private Throwable failure;
+    private boolean done;
+
+    PendingWrite(Work<T> work) {
+      this.work = work;
+    }
+
+    /** Runs the work; returns false when it failed and its savepoint must be rolled back. */
+    boolean run(Connection connection) {
+      try {
+        value = work.execute(connection);
+        return true;
+      } catch (SQLException e) {
+        failure = translate(e);
+      } catch (RuntimeException | Error e) {
+        failure = e;
+      }
+      return false;
+    }
+
+    /** Fails a work whose changes were lost with the batch, keeping its own earlier failure. */
+    void abort(Throwable cause) {
+      if (failure == null) {
+        failure = cause;
+      }
+    }
+
+    T outcome() {
+      if (failure instanceof RuntimeException runtime) {
+        throw runtime;
+      }
+      if (failure instanceof Error error) {
+        throw error;
+      }
+      return value;
     }
   }
 
@@ -168,6 +266,32 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
     }
   }
 
+  /** Returns the connection's cached statement for {@code sql}; callers must not close it. */
+  PreparedStatement prepare(Connection connection, String sql) throws SQLException {
+    Map<String, PreparedStatement> cache = statementCaches.get(connection);
+    if (cache == null) {
+      return connection.prepareStatement(sql);
+    }
+    PreparedStatement ps = cache.get(sql);
+    if (ps == null || ps.isClosed()) {
+      ps = connection.prepareStatement(sql);
+      cache.put(sql, ps);
+    } else {
+      ps.clearParameters();
+    }
+    return ps;
+  }
+
+  /** Drops and closes a cached statement after it failed, so the next use prepares it again. */
+  void evictStatement(Connection connection, String sql) {
+    Map<String, PreparedStatement> cache = statementCaches.get(connection);
+    if (cache == null) {
+      return;
+    }
+    PreparedStatement removed = cache.remove(sql);
+    closeStatementQuietly(removed);
+  }
+
   @Override
   public void close() {
     if (closed) {
@@ -176,24 +300,58 @@ public final class SqliteDatabase implements StorageProbe, AutoCloseable {
     closed = true;
     writeLock.lock();
     try {
-      allReaders.forEach(SqliteDatabase::closeQuietly);
+      for (Connection reader : allReaders) {
+        closeStatements(reader);
+        closeQuietly(reader);
+      }
+      closeStatements(writer);
       closeQuietly(writer);
     } finally {
       writeLock.unlock();
     }
   }
 
-  private void acquireWriteLock() {
-    boolean acquired;
+  private void closeStatements(Connection connection) {
+    Map<String, PreparedStatement> cache = statementCaches.get(connection);
+    if (cache == null) {
+      return;
+    }
+    for (PreparedStatement ps : cache.values()) {
+      closeStatementQuietly(ps);
+    }
+    cache.clear();
+  }
+
+  private static void closeStatementQuietly(PreparedStatement ps) {
+    if (ps == null) {
+      return;
+    }
     try {
-      acquired = writeLock.tryLock(lockTimeoutMillis, TimeUnit.MILLISECONDS);
+      ps.close();
+    } catch (SQLException ignored) {
+      // Nothing useful can be done while evicting or shutting down.
+    }
+  }
+
+  /**
+   * Takes the write lock. On timeout or interrupt, a work still in the queue is withdrawn and
+   * reported busy; a work already taken into a running batch waits for that batch to finish.
+   */
+  private void acquireWriteLock(PendingWrite<?> mine) {
+    StorageBusyException busy;
+    try {
+      if (writeLock.tryLock(lockTimeoutMillis, TimeUnit.MILLISECONDS)) {
+        return;
+      }
+      busy = new StorageBusyException("Write lock not acquired within the timeout");
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new StorageBusyException("Interrupted while waiting for the write lock", e);
+      busy = new StorageBusyException("Interrupted while waiting for the write lock", e);
     }
-    if (!acquired) {
-      throw new StorageBusyException("Write lock not acquired within the timeout");
+    if (pending.remove(mine)) {
+      throw busy;
     }
+    writeLock.lock();
   }
 
   private Connection borrowReader() {

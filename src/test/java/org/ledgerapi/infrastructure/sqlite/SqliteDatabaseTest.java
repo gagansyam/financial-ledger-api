@@ -9,7 +9,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -121,6 +124,207 @@ class SqliteDatabaseTest {
       executor.shutdownNow();
     }
     assertThat(count()).isZero();
+  }
+
+  @Test
+  void queuedWritesShareACommitButFailIndependently() throws Exception {
+    try (SqliteDatabase shared =
+        SqliteDatabase.open(dir.resolve("group/ledger.db"), 2, Duration.ofSeconds(30))) {
+      shared.write(
+          c -> {
+            try (Statement s = c.createStatement()) {
+              s.execute("CREATE TABLE t (v INTEGER NOT NULL)");
+            }
+            return null;
+          });
+      CountDownLatch holding = new CountDownLatch(1);
+      CountDownLatch release = new CountDownLatch(1);
+      ExecutorService executor = Executors.newFixedThreadPool(31);
+      try {
+        Future<?> holder =
+            executor.submit(
+                () ->
+                    shared.write(
+                        c -> {
+                          holding.countDown();
+                          await(release);
+                          return null;
+                        }));
+        assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
+        List<Future<Void>> writes = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+          int value = i;
+          writes.add(
+              executor.submit(
+                  () ->
+                      shared.write(
+                          c -> {
+                            insert(c, value);
+                            if (value % 3 == 0) {
+                              throw new IllegalStateException("rejected " + value);
+                            }
+                            if (value % 3 == 2) {
+                              try (Statement s = c.createStatement()) {
+                                s.execute("INSERT INTO t (v) VALUES (NULL)");
+                              }
+                            }
+                            return null;
+                          })));
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (shared.queuedWrites() < 30 && System.nanoTime() < deadline) {
+          Thread.onSpinWait();
+        }
+        assertThat(shared.queuedWrites()).isEqualTo(30);
+        release.countDown();
+        holder.get(5, TimeUnit.SECONDS);
+        int committed = 0;
+        for (int i = 0; i < 30; i++) {
+          try {
+            writes.get(i).get(10, TimeUnit.SECONDS);
+            assertThat(i % 3).isEqualTo(1);
+            committed++;
+          } catch (ExecutionException e) {
+            assertThat(e.getCause())
+                .isInstanceOf(i % 3 == 0 ? IllegalStateException.class : StorageException.class);
+          }
+        }
+        assertThat(committed).isEqualTo(10);
+      } finally {
+        release.countDown();
+        executor.shutdownNow();
+      }
+      List<Integer> stored =
+          shared.read(
+              c -> {
+                List<Integer> values = new ArrayList<>();
+                try (Statement s = c.createStatement();
+                    ResultSet rs = s.executeQuery("SELECT v FROM t ORDER BY v")) {
+                  while (rs.next()) {
+                    values.add(rs.getInt(1));
+                  }
+                }
+                return values;
+              });
+      assertThat(stored).containsExactly(1, 4, 7, 10, 13, 16, 19, 22, 25, 28);
+    }
+  }
+
+  @Test
+  void anErrorInOneQueuedWriteFailsOnlyThatWrite() throws Exception {
+    try (SqliteDatabase shared =
+        SqliteDatabase.open(dir.resolve("error/ledger.db"), 2, Duration.ofSeconds(30))) {
+      createTable(shared, "CREATE TABLE t (v INTEGER NOT NULL)");
+      List<Throwable> outcomes =
+          writeAsOneBatch(
+              shared,
+              List.of(
+                  c -> insert(c, 1),
+                  c -> {
+                    insert(c, 2);
+                    throw new AssertionError("broken work");
+                  },
+                  c -> insert(c, 3)));
+      assertThat(outcomes.get(0)).isNull();
+      assertThat(outcomes.get(1)).isInstanceOf(AssertionError.class);
+      assertThat(outcomes.get(2)).isNull();
+      assertThat(values(shared)).containsExactly(1, 3);
+    }
+  }
+
+  @Test
+  void aFailedBatchCommitFailsEveryWriteInIt() throws Exception {
+    try (SqliteDatabase shared =
+        SqliteDatabase.open(dir.resolve("commit/ledger.db"), 2, Duration.ofSeconds(30))) {
+      createTable(shared, "CREATE TABLE t (v INTEGER NOT NULL)");
+      createTable(shared, "CREATE TABLE parent (id INTEGER PRIMARY KEY)");
+      createTable(
+          shared,
+          "CREATE TABLE child (pid INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)");
+      List<Throwable> outcomes =
+          writeAsOneBatch(
+              shared,
+              List.of(
+                  c -> insert(c, 1),
+                  c -> {
+                    // the missing parent is only noticed by the commit
+                    try (Statement s = c.createStatement()) {
+                      s.execute("INSERT INTO child (pid) VALUES (99)");
+                    }
+                    return null;
+                  },
+                  c -> insert(c, 3)));
+      assertThat(outcomes).allSatisfy(f -> assertThat(f).isInstanceOf(StorageException.class));
+      assertThat(values(shared)).isEmpty();
+    }
+  }
+
+  /** Queues every work behind one held write so they run in a single batch; null means success. */
+  private static List<Throwable> writeAsOneBatch(
+      SqliteDatabase db, List<SqliteDatabase.Work<Void>> works) throws Exception {
+    CountDownLatch holding = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(works.size() + 1);
+    try {
+      Future<?> holder =
+          executor.submit(
+              () ->
+                  db.write(
+                      c -> {
+                        holding.countDown();
+                        await(release);
+                        return null;
+                      }));
+      assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
+      List<Future<Void>> writes = new ArrayList<>();
+      for (SqliteDatabase.Work<Void> work : works) {
+        writes.add(executor.submit(() -> db.write(work)));
+      }
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while (db.queuedWrites() < works.size() && System.nanoTime() < deadline) {
+        Thread.onSpinWait();
+      }
+      assertThat(db.queuedWrites()).isEqualTo(works.size());
+      release.countDown();
+      holder.get(5, TimeUnit.SECONDS);
+      List<Throwable> outcomes = new ArrayList<>();
+      for (Future<Void> write : writes) {
+        try {
+          write.get(10, TimeUnit.SECONDS);
+          outcomes.add(null);
+        } catch (ExecutionException e) {
+          outcomes.add(e.getCause());
+        }
+      }
+      return outcomes;
+    } finally {
+      release.countDown();
+      executor.shutdownNow();
+    }
+  }
+
+  private static void createTable(SqliteDatabase db, String sql) {
+    db.write(
+        c -> {
+          try (Statement s = c.createStatement()) {
+            s.execute(sql);
+          }
+          return null;
+        });
+  }
+
+  private static List<Integer> values(SqliteDatabase db) {
+    return db.read(
+        c -> {
+          List<Integer> values = new ArrayList<>();
+          try (Statement s = c.createStatement();
+              ResultSet rs = s.executeQuery("SELECT v FROM t ORDER BY v")) {
+            while (rs.next()) {
+              values.add(rs.getInt(1));
+            }
+          }
+          return values;
+        });
   }
 
   @Test
