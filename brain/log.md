@@ -61,3 +61,20 @@ This file chronologically tracks all agent operations, setup procedures, knowled
   * Added `simulate-transfer` to CI, tests for empty, concurrent and large-total reconciliation and for replays after restart, and fixed the stop-step check (D-3).
   * Wrote `docs/testing.md`, `docs/defect_log.md`, the Stage 3 skill evaluations, the traceability update and [[projects/stage-3-review]] (SB-2).
 * **Status:** Stage 3 complete, pending PR review. Next is Stage 4 (Review).
+
+---
+
+## 2026-11-30 — Stage 4 Review, Performance, Conformance and Release Preparation
+
+* **Author:** Santosh (SantoshReddy0603), with Gagan, Sankalp and Sairangareddy
+* **Goal:** Produce the SRS §11.2 Stage 4 deliverables (`T-31`–`T-34`) and prepare `1.0.0` for review and tagging.
+* **Actions Taken:**
+  * Checked `docs/traceability.md` against SRS §8.1 and §11.1 and closed the gaps it found: tests for `FR-1.4`, `FR-5.5` and `NFR-SEC-3`, and the `AGENTS.md` §5 commands.
+  * Added `OpenApiConformanceSystemTest` (`T-33`, `NFR-DOC-1`), which checks all 14 operations against the live server; two spec mutations both made it fail.
+  * Wrote the user and developer guide in `README.md` (`T-32`) and ran all 13 `curl` steps against the packaged jar.
+  * Added `scripts/demo.py`, set `pom.xml` and `docs/api/openapi.yaml` to `1.0.0` and updated `CHANGELOG.md` (`T-34`).
+  * Built `scripts/perf_run.py` and `scripts/perf/LedgerPerf.java` (`T-31`). The first measurement queued transfers behind one fsync each (`D-5`); added group commit (ADR-0013) with `synchronous=FULL` kept. A later run passed despite 401 responses after a host suspend (`D-6`); the harness now fails on any 4xx/5xx and corrects for the WSL2 clock. The recorded run (seed `20261129`) passes `NFR-PERF-1`–`5`, all `CONSISTENT`.
+  * `brain-ingest` → `brain-refine`: added [[resources/sqlite-wal-performance-and-contract-testing]], linked from [[areas/concurrency-acid]], [[areas/ledger-architecture]] and [[index]]; inbox empty.
+  * `brain-query`: recorded the Stage 4 constraints answer in [[projects/stage-4-release]].
+  * Re-evaluated all 5 skills (`SK-7`) in `docs/skill_evaluations.md`, updated `docs/defect_log.md` and `docs/traceability.md`, and wrote [[projects/stage-4-release]], [[projects/stage-4-review]] (`SB-2`, `PC-2`) and the AI session notes in [[projects/stage-4-ai-session]] (`PC-9`).
+* **Status:** Stage 4 verified locally (163 tests, 95.9% instructions / 87.8% branches / 95.5% lines); pending teammate PR reviews, merge, the `v1.0.0` tag and the live demo.

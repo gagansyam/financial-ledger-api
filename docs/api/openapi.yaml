@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Financial Ledger & Digital Wallet API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     Double-entry wallet ledger with idempotent money movement (SRS docs/srs.pdf).
 
@@ -37,7 +37,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
-              example: { status: OK, version: 0.1.0, database: reachable }
+              example: { status: OK, version: 1.0.0, database: reachable }
         "503":
           description: Database probe failed
           headers: { X-Request-Id: { $ref: "#/components/headers/X-Request-Id" } }

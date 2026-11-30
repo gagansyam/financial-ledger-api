@@ -14,6 +14,9 @@ Welcome to the Obsidian Second Brain knowledge vault for the **Financial Ledger 
   * [[projects/stage-2-review|Stage 2 Review Note]]
   * [[projects/stage-3-testing|Stage 3: Testing & CI]]
   * [[projects/stage-3-review|Stage 3 Review Note]]
+  * [[projects/stage-4-release|Stage 4: Review, Performance, Conformance and Release]]
+  * [[projects/stage-4-review|Stage 4 Review Note]]
+  * [[projects/stage-4-ai-session|Stage 4 AI Session Notes]]
 * **[[areas/]]:** Core ongoing technical domains:
   * [[areas/ledger-architecture|Double-Entry Ledger Architecture]]
   * [[areas/concurrency-acid|Concurrency, Locking & ACID Guarantees]]
@@ -35,6 +38,7 @@ Welcome to the Obsidian Second Brain knowledge vault for the **Financial Ledger 
   * [[resources/canonical-json-and-hash-chains|Canonical JSON and Hash Chains]]
   * [[resources/argon2id-password-hashing-and-session-tokens|Argon2id Password Hashing and Session Tokens]]
   * [[resources/crash-safety-and-deterministic-testing|Crash Safety and Deterministic Testing for an Embedded Ledger]]
+  * [[resources/sqlite-wal-performance-and-contract-testing|SQLite WAL Performance Under Synchronous Full and Live OpenAPI Contract Testing]]
 * **[[archive/]]:** Completed stages, historical session records, and deprecated notes.
 
 ---
@@ -53,9 +57,10 @@ Welcome to the Obsidian Second Brain knowledge vault for the **Financial Ledger 
 
 ## 3. Project Status Dashboard
 
-* **Active Stage:** Stage 3 (Testing & CI) complete; Stage 4 (Review) next.
-* **Stack:** Java 21, Javalin, SQLite (WAL), Maven wrapper.
-* **Stage 2 Delivered:** architecture, ER and UML diagrams, OpenAPI contract, ADR-0001 to ADR-0012, plan, traceability matrix, `brain-refine`, `brain-query`, `local-check`, foundation skeleton (48 tests).
+* **Active Stage:** Stage 4 (`1.0.0`) deliverables complete locally; pending teammate GitHub issue/PR review, merge, and `v1.0.0` tag push.
+* **Stack:** Java 21, Javalin `6.7.0`, SQLite (`WAL`, `synchronous=FULL`) via `sqlite-jdbc 3.53.2.1`, Maven wrapper.
 * **Stage 1:** complete (see [[projects/stage-1-review]]).
-* **Stage 3 Delivered:** `simulate-transfer` (in CI), testing plan and results, defect log, 153 tests (95.5% instructions, 88.1% branches), traceability update.
-* **Next:** open issues and link PRs (PC-7); performance workloads (T-31); Stage 4 live demonstration and release tag.
+* **Stage 2 Delivered:** architecture, ER and UML diagrams, OpenAPI contract, ADR-0001 to ADR-0012, plan, traceability matrix, `brain-refine`, `brain-query`, `local-check`, foundation skeleton (48 tests).
+* **Stage 3 Delivered:** `simulate-transfer` (in CI), testing plan and results, defect log, 153 tests (95.5% instructions, 88.1% branches), traceability update (see [[projects/stage-3-review]]).
+* **Stage 4 Delivered:** 163 automated tests (95.9% instructions, 87.8% branches, 95.5% lines), live OpenAPI conformance test (`OpenApiConformanceSystemTest`), group commit (ADR-0013), fixed-seed `NFR-PERF-1`–`5` run with all five passing (`docs/testing.md` §7, `docs/perf/`), checked `README.md`, demo (`scripts/demo.py`), version `1.0.0` and changelog, defects D-5 and D-6, final traceability (see [[projects/stage-4-review]]).
+* **Next (Human Handoff):** Open the Stage 4 issues and pull requests, get a teammate review on each (`PC-7`, `PC-9`), merge into `main`, tag `v1.0.0`, and run the live demo (`python3 scripts/demo.py`).
