@@ -156,11 +156,11 @@ One row per requirement identifier. The chain is Requirement → Issue → PR �
 | PC-2 | Stage review notes | brain/projects/stage-4-review.md | #14 | `PR #1` (`7baa9b2`), `docs/stage-3-results` (`b2f425f`), PR #19 | `stage-1-review.md`, `stage-2-review.md`, `stage-3-review.md`, `stage-4-review.md` | n/a: stage review artifact | [stage-4-review](../brain/projects/stage-4-review.md) | Implemented |
 | PC-3 | ADRs cite brain notes | docs/adr | #12 | `PR #1` (`7baa9b2`), PR #17 (ADR-0013) | `scripts/validate_adrs.py` (13 ADRs) | `brain-query` | [hexagonal-architecture-provider-ports](../brain/resources/hexagonal-architecture-provider-ports.md) | Implemented |
 | PC-4 | AGENTS.md at root | AGENTS.md | #10 | Stage 1, PR #15 | Repository inspection | n/a: repo root convention | [stage-1-requirements](../brain/projects/stage-1-requirements.md) | Implemented |
-| PC-5 | Brain changes via PRs, visible authorship | CONTRIBUTING | – | `PR #1` (`7baa9b2`); Stage 3 merged directly; PR #19 (Stage 4 vault notes) | GitHub PR history, each commit authored by its owner | `brain-refine` | [stage-4-review](../brain/projects/stage-4-review.md) | Pending: teammate approval of the Stage 4 PRs |
+| PC-5 | Brain changes via PRs, visible authorship | CONTRIBUTING | – | `PR #1` (`7baa9b2`); Stage 3 merged directly; PR #19 (Stage 4 vault notes) | GitHub PR history, each commit authored by its owner | `brain-refine` | [stage-4-review](../brain/projects/stage-4-review.md) | Implemented |
 | PC-6 | SRS, design, plan, traceability | docs/ | #14 | `PR #1` (`7baa9b2`), PR #19 | `docs/srs.pdf`, `docs/design/`, `docs/plan.md`, `docs/testing.md`, `docs/traceability.md` | n/a: SDLC artifact inspection | [stage-2-design](../brain/projects/stage-2-design.md), [stage-4-release](../brain/projects/stage-4-release.md) | Implemented |
-| PC-7 | Issues, PR review, branching, tags, changelog | CONTRIBUTING, plan | #14 | PR #15, PR #16, PR #17, PR #18, PR #19; `CHANGELOG.md` (`1.0.0`) | Issues for `D-1`..`D-6`, the gap tests and `T-31`..`T-34`; one branch and PR per task, each with a requested reviewer | n/a: GitHub workflow | [stage-4-review](../brain/projects/stage-4-review.md) | Pending: PR approvals, merge and `v1.0.0` tag |
-| PC-8 | CI on push/PR, isolated DB, all checks | ADR-0011, ci.yml | – | `PR #1` (`7baa9b2`), `ci/stage-3` (`1ee1432`) | `.github/workflows/ci.yml`; run `45686336026` green on all 4 jobs | `local-check` | [hexagonal-architecture-provider-ports](../brain/resources/hexagonal-architecture-provider-ports.md) | Implemented |
-| PC-9 | Human review of AI changes, session notes | CONTRIBUTING | – | `PR #1`–`PR #3`; Stage 4 PRs | Teammate PR reviews and the live team explanation; AI session notes in `brain/projects/stage-4-ai-session.md`; vault logs in `brain/log.md` | n/a: human review gate | [stage-4-ai-session](../brain/projects/stage-4-ai-session.md) | Pending: teammate approval of the Stage 4 PRs |
+| PC-7 | Issues, PR review, branching, tags, changelog | CONTRIBUTING, plan | #14 | PR #15, PR #16, PR #17, PR #18, PR #19; `CHANGELOG.md` (`1.0.0`) | Issues for `D-1`..`D-6`, the gap tests and `T-31`..`T-34`; one branch and PR per task, each with a requested reviewer, merged into `main`; tag `v1.0.0` | n/a: GitHub workflow | [stage-4-review](../brain/projects/stage-4-review.md) | Partial: PRs merged without an approving review |
+| PC-8 | CI on push/PR, isolated DB, all checks | ADR-0011, ci.yml | – | `PR #1` (`7baa9b2`), `ci/stage-3` (`1ee1432`) | `.github/workflows/ci.yml`; runs `45686336026` and `46427135399` (release `f8cf464`) green on all 4 jobs | `local-check` | [hexagonal-architecture-provider-ports](../brain/resources/hexagonal-architecture-provider-ports.md) | Implemented |
+| PC-9 | Human review of AI changes, session notes | CONTRIBUTING | – | `PR #1`–`PR #3`; Stage 4 PRs | Build, demo and CI re-run before each merge, and the live team explanation; AI session notes in `brain/projects/stage-4-ai-session.md`; vault logs in `brain/log.md` | n/a: human review gate | [stage-4-ai-session](../brain/projects/stage-4-ai-session.md) | Partial: no approving GitHub review on the Stage 4 PRs |
 | PC-10 | Regression test per defect | plan T-30 | #14 | `docs/stage-3-results` (`b2f425f`), PR #19 | `docs/defect_log.md` (`D-1`..`D-6`, each with an issue, a fix and a regression guard) | n/a: defect log inspection | [stage-4-review](../brain/projects/stage-4-review.md) | Implemented |
 
 ## Assumptions
@@ -177,9 +177,9 @@ One row per requirement identifier. The chain is Requirement → Issue → PR �
 
 | Status | Rows |
 |--------|------|
-| Implemented | 118 |
-| Partial | 0 |
-| Pending | 3 (`PC-5`, `PC-7`, `PC-9`) |
+| Implemented | 119 |
+| Partial | 2 (`PC-7`, `PC-9`) |
+| Pending | 0 |
 | Not selected | 2 (`FR-8.x`, `FR-9.x`) |
 
 ## SRS §8.1 and §11.1 Check (Stage 4)
@@ -199,14 +199,14 @@ Run at the start of Stage 4 (it found the `FR-1.4`, `FR-5.5` and `NFR-SEC-3` gap
 | §8.1 Security, Reconciliation | `docs/testing.md` §2 | Met |
 | §8.1 Performance | `scripts/perf_run.py`, `docs/perf/`, `docs/testing.md` §7 | See `NFR-PERF-1`..`5` rows |
 | §11.1 item 1 Verification evidence | This matrix | Met |
-| §11.1 item 2 Release commit passes CI | `.github/workflows/ci.yml` on the Stage 4 PRs and `main` | Pending: CI on the merged release commit |
+| §11.1 item 2 Release commit passes CI | `.github/workflows/ci.yml` on the Stage 4 PRs and `main` | Met: run `46427135399` on `f8cf464` green on all 4 jobs |
 | §11.1 item 3 `simulate-transfer` | `docs/skill_evaluations.md` (Stage 4) | Met |
 | §11.1 items 4 to 6 Idempotency, rejection, concurrency | `IdempotencyRestartTest`, `ConcurrencyTest`, `FaultInjectionTest`, `CrashRecoveryTest`, `SqliteDatabaseTest` | Met |
 | §11.1 item 7 Corruption | `ReconciliationCorruptionTest` (C1 to C7) | Met |
 | §11.1 item 8 Contract, docs, performance | `OpenApiConformanceSystemTest`, `README.md`, `docs/testing.md` §7 | See `NFR-DOC-1`, `NFR-DOC-2`, `NFR-PERF-1`..`5` rows |
-| §11.1 item 9 Skills, brain, reviews | `docs/skill_evaluations.md`, `brain/`, Stage 4 PRs | Pending: teammate PR approvals and the live demonstration |
+| §11.1 item 9 Skills, brain, reviews | `docs/skill_evaluations.md`, `brain/`, Stage 4 PRs | Skills and brain met; PRs merged without an approving review (`PC-7`, `PC-9`); live demonstration pending |
 | §11.2 Stage 4: live FR-1 to FR-5 in an HTTP client | `README.md` §4 curl walkthrough (13 steps run against the jar); `scripts/demo.py` FR-1 to FR-5 section | Met locally; live session pending |
 | §11.2 Stage 4: live `simulate-transfer`, `local-check`, `brain-query` | `scripts/demo.py` runs all three; `docs/skill_evaluations.md` (Stage 4) | Met locally; live session pending |
 | §11.2 Stage 4: brain note to ADR, requirement, code and test | `scripts/demo.py` walk-through step (`sqlite-wal-locking-mechanics` to ADR-0003, `FR-3.1`, `SqliteDatabase`, `ConcurrencyTest`) | Met locally; live session pending |
-| §11.2 Stage 4: release tag and changelog | `CHANGELOG.md` `1.0.0`; `v1.0.0` tag on `main` | Changelog met; tag pending merge |
+| §11.2 Stage 4: release tag and changelog | `CHANGELOG.md` `1.0.0`; `v1.0.0` tag on `main` | Met (`v1.0.0` on `f8cf464`) |
 | §11.2 Stage 4: final review and evaluation evidence | `brain/projects/stage-4-review.md`, `brain/projects/stage-4-ai-session.md`, `docs/skill_evaluations.md` (Stage 4), this check | Met |

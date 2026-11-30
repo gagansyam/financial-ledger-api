@@ -25,6 +25,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - CI for Linux and Windows builds, repository checks and a secret scan.
 
 ### Fixed
+- `CrashRecoveryTest` retries its reopens after killing the worker, which failed on the `windows-latest` image `20261123` (T-D2).
 - `simulate-transfer` race now needs exactly one success out of two competing debits and fails on `503` (D-2).
 - `local-check` and `simulate-transfer` report a graceful stop only when the server logged its shutdown (D-3).
 

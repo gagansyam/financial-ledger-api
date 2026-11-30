@@ -20,10 +20,11 @@ Review note for SB-2 and PC-2. Tracker: [[projects/stage-4-release]]. Evidence: 
 * **The first performance run passed when it should have failed (`D-6`).** The laptop slept during the wallet-read phase, sessions expired by the wall clock, and 22,142 reads returned 401, yet the read check said PASS because the harness counted only successful requests. The run was discarded. The harness now fails on any 4xx or 5xx, uses a 24-hour session lifetime for performance runs only, and checks wall time against the monotonic clock to detect a suspend.
 * **The virtual machine's clock.** The WSL2 monotonic clock ran about 3% slow, so `nanoTime` under-reports latency. A second, clean run was superseded once this was found, because one of its startup times would have been just over 5 s in real time. Verdicts now use values converted to real time.
 * **A busy host.** Other work kept the load average between 2 and 5, so the harness waits for the 1-minute load to fall to 3.0 before each phase and records it.
-* **GitHub steps are still open (`PC-5`, `PC-7`, `PC-9`).** Issues, pull requests, reviews and the `v1.0.0` tag need each teammate's own account.
+* **GitHub workflow (`PC-5`, `PC-7`, `PC-9`).** Issues #4 to #14 and one PR per task (#15 to #19) were opened, merged into `main` with CI green and tagged `v1.0.0`. Each PR had a requested reviewer but was merged without an approving review, so the review part of `PC-7` is only partly met.
+* **Windows CI broke on a runner image update (`T-D2`).** `CrashRecoveryTest` reopened the database right after killing its worker, while the new `windows-latest` image still held the worker's file mappings. The test now retries those opens on SQLite I/O errors; fixed before merge.
 
 ## 3. Follow-Up Actions
-* Open the issues and pull requests, collect a teammate review on each, wait for CI on Linux and Windows, merge into `main` and push the annotated tag `v1.0.0`.
+* Get an approving review on each pull request before merging it (`PC-7`).
 * Run the live demonstration with `python3 scripts/demo.py`.
 * Re-run `scripts/perf_run.py` on the grading machine if absolute numbers are needed there; keep `synchronous=FULL`.
 

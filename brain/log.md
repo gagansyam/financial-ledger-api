@@ -77,4 +77,5 @@ This file chronologically tracks all agent operations, setup procedures, knowled
   * `brain-ingest` → `brain-refine`: added [[resources/sqlite-wal-performance-and-contract-testing]], linked from [[areas/concurrency-acid]], [[areas/ledger-architecture]] and [[index]]; inbox empty.
   * `brain-query`: recorded the Stage 4 constraints answer in [[projects/stage-4-release]].
   * Re-evaluated all 5 skills (`SK-7`) in `docs/skill_evaluations.md`, updated `docs/defect_log.md` and `docs/traceability.md`, and wrote [[projects/stage-4-release]], [[projects/stage-4-review]] (`SB-2`, `PC-2`) and the AI session notes in [[projects/stage-4-ai-session]] (`PC-9`).
-* **Status:** Stage 4 verified locally (163 tests, 95.9% instructions / 87.8% branches / 95.5% lines); pending teammate PR reviews, merge, the `v1.0.0` tag and the live demo.
+  * Windows CI on the Stage 4 PRs failed in `CrashRecoveryTest` on the new `windows-latest` image (`T-D2` in `docs/defect_log.md`); fixed in `c1c9d08` and `b91fc3a` before merge.
+* **Status:** Stage 4 released (163 tests, 95.9% instructions / 87.8% branches / 95.5% lines): PRs #15 to #19 merged into `main` and tagged `v1.0.0` (`f8cf464`), CI green on Linux and Windows. The PRs were merged without an approving GitHub review. Next is the live demo.

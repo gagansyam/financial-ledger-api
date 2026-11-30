@@ -18,6 +18,7 @@ Updated: 2026-11-30 (Stage 4)
 | ID | Found | Summary | Fix |
 |----|-------|---------|-----|
 | T-D1 | 2026-11-25 | `ReconciliationIntegrationTest` used 13-character idempotency keys, which the schema rejects (`length(idempotency_key) BETWEEN 16 AND 64`). The service layer relies on the HTTP layer to validate key length, so this is test data, not a product fault | Keys changed to `recon-writer-<n>-<8 digits>` |
+| T-D2 | 2026-11-30 | `CrashRecoveryTest` failed on every Stage 4 PR on the `windows-latest` image `20261123` with `SQLITE_IOERR_TRUNCATE`: it reopened the database right after force-killing its worker, while Windows still held the worker's WAL and shared-memory mappings. It passed on image `20261116` and on Linux; product code was not involved | Opens after the kill retry on SQLite I/O errors only, for up to 20 s (`c1c9d08`, `b91fc3a` on `main`) |
 
 ## Process
 
