@@ -244,4 +244,57 @@ class RequestValidationSystemTest {
                 .asText())
         .isEqualTo("displayName");
   }
+
+  @Test
+  void sqlInjectionPayloadsAreTreatedAsData() {
+    String sqliDisplay = "Alice'; DROP TABLE ledger_entry; --";
+    Reply reg =
+        server.send(
+            "POST",
+            "/users",
+            "{\"displayName\":\""
+                + sqliDisplay
+                + "\",\"loginName\":\"sqli_user\",\"password\":\"correct horse battery\"}");
+    assertThat(reg.status()).isEqualTo(201);
+    assertThat(reg.json().get("displayName").asText()).isEqualTo(sqliDisplay);
+
+    Reply sqliLogin =
+        server.send(
+            "POST",
+            "/auth/login",
+            "{\"loginName\":\"alice' OR '1'='1\",\"password\":\"correct horse battery\"}");
+    assertThat(sqliLogin.status()).isEqualTo(401);
+    assertThat(sqliLogin.code()).isEqualTo("UNAUTHENTICATED");
+
+    String sqliRef = "ref'; DELETE FROM account; --";
+    Reply tx =
+        server.as(
+            alice.token(),
+            "POST",
+            "/transfers",
+            "{\"sourceWalletId\":\""
+                + alice.wallet("INR")
+                + "\",\"destinationWalletId\":\""
+                + bob.wallet("INR")
+                + "\",\"amount\":10,\"currency\":\"INR\",\"reference\":\""
+                + sqliRef
+                + "\"}",
+            "Idempotency-Key",
+            TestServer.newKey());
+    assertThat(tx.status()).isEqualTo(201);
+    assertThat(tx.json().get("reference").asText()).isEqualTo(sqliRef);
+
+    String txId = tx.json().get("transactionId").asText();
+    String sqliReason = "reason'); UPDATE ledger_transaction SET amount=0; --";
+    Reply rev =
+        server.admin(
+            "POST",
+            "/admin/transactions/" + txId + "/reversal",
+            "{\"reason\":\"" + sqliReason + "\"}",
+            "Idempotency-Key",
+            TestServer.newKey());
+    assertThat(rev.status()).isEqualTo(201);
+    assertThat(rev.json().get("reason").asText()).isEqualTo(sqliReason);
+    assertThat(server.reconcile().json().get("status").asText()).isEqualTo("CONSISTENT");
+  }
 }

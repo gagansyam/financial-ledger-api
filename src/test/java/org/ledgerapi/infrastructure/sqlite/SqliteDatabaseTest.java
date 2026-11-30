@@ -18,8 +18,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ledgerapi.domain.Principal;
 import org.ledgerapi.provider.StorageBusyException;
 import org.ledgerapi.provider.StorageException;
+import org.ledgerapi.testing.ServiceFixture;
 import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 
@@ -167,6 +169,54 @@ class SqliteDatabaseTest {
     assertThatThrownBy(() -> database.read(c -> 1)).isInstanceOf(StorageException.class);
     assertThatThrownBy(() -> database.write(c -> 1)).isInstanceOf(StorageException.class);
     database.close();
+  }
+
+  @Test
+  void walletCreationRollsBackAccountWhenWalletInsertFails() {
+    try (ServiceFixture f = new ServiceFixture(dir.resolve("wallet-rollback.db"))) {
+      String userId = f.users.register("Alice", "alice", "long enough pw").userId();
+      Principal principal = Principal.user(userId, f.ids.newId());
+      f.database.write(
+          c -> {
+            try (Statement s = c.createStatement()) {
+              s.execute(
+                  "CREATE TRIGGER trg_test_fail_wallet BEFORE INSERT ON wallet "
+                      + "BEGIN SELECT RAISE(ABORT, 'injected wallet fault'); END");
+            }
+            return null;
+          });
+      assertThatThrownBy(() -> f.wallets.create(principal, userId, "INR"))
+          .isInstanceOf(StorageException.class);
+      f.database.write(
+          c -> {
+            try (Statement s = c.createStatement()) {
+              s.execute("DROP TRIGGER trg_test_fail_wallet");
+            }
+            return null;
+          });
+      int walletAccounts =
+          f.database.read(
+              c -> {
+                try (Statement s = c.createStatement();
+                    ResultSet rs =
+                        s.executeQuery("SELECT COUNT(*) FROM account WHERE kind = 'WALLET'")) {
+                  rs.next();
+                  return rs.getInt(1);
+                }
+              });
+      int wallets =
+          f.database.read(
+              c -> {
+                try (Statement s = c.createStatement();
+                    ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM wallet")) {
+                  rs.next();
+                  return rs.getInt(1);
+                }
+              });
+      assertThat(walletAccounts).isZero();
+      assertThat(wallets).isZero();
+      assertThat(f.reconciliation.reconcile().consistent()).isTrue();
+    }
   }
 
   private String writePragma(String name) {
