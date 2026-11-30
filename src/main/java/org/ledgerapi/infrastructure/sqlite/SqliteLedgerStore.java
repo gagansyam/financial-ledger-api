@@ -13,11 +13,11 @@ public final class SqliteLedgerStore implements LedgerStore {
 
   @Override
   public <T> T write(Work<T> work) {
-    return database.write(connection -> work.execute(new SqliteLedgerUnit(connection)));
+    return database.write(connection -> work.execute(new SqliteLedgerUnit(database, connection)));
   }
 
   @Override
   public <T> T read(Work<T> work) {
-    return database.read(connection -> work.execute(new SqliteLedgerUnit(connection)));
+    return database.read(connection -> work.execute(new SqliteLedgerUnit(database, connection)));
   }
 }

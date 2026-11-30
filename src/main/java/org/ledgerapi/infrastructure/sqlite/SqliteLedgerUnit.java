@@ -38,9 +38,11 @@ final class SqliteLedgerUnit implements LedgerUnit {
   private static final String ENTRY_COLUMNS =
       "entry_number, transaction_id, account_id, direction, amount, currency, created_at";
 
+  private final SqliteDatabase database;
   private final Connection connection;
 
-  SqliteLedgerUnit(Connection connection) {
+  SqliteLedgerUnit(SqliteDatabase database, Connection connection) {
+    this.database = database;
     this.connection = connection;
   }
 
@@ -55,7 +57,8 @@ final class SqliteLedgerUnit implements LedgerUnit {
   }
 
   private <T> List<T> query(String sql, Binder binder, RowMapper<T> mapper) {
-    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+    try {
+      PreparedStatement statement = database.prepare(connection, sql);
       binder.bind(statement);
       try (ResultSet rs = statement.executeQuery()) {
         List<T> rows = new ArrayList<>();
@@ -65,6 +68,7 @@ final class SqliteLedgerUnit implements LedgerUnit {
         return rows;
       }
     } catch (SQLException e) {
+      database.evictStatement(connection, sql);
       throw SqliteDatabase.translate(e);
     }
   }
@@ -75,10 +79,12 @@ final class SqliteLedgerUnit implements LedgerUnit {
   }
 
   private int update(String sql, Binder binder) {
-    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+    try {
+      PreparedStatement statement = database.prepare(connection, sql);
       binder.bind(statement);
       return statement.executeUpdate();
     } catch (SQLException e) {
+      database.evictStatement(connection, sql);
       throw SqliteDatabase.translate(e);
     }
   }
@@ -299,20 +305,14 @@ final class SqliteLedgerUnit implements LedgerUnit {
 
   @Override
   public LedgerHead head() {
-    LedgerHead empty = new LedgerHead(0, TransactionHasher.GENESIS_HASH, 0);
-    LedgerHead lastTx =
-        queryOne(
-                "SELECT sequence, hash FROM ledger_transaction ORDER BY sequence DESC LIMIT 1",
-                s -> {},
-                rs -> new LedgerHead(rs.getLong(1), rs.getString(2), 0))
-            .orElse(empty);
-    long lastEntry =
-        queryOne(
-                "SELECT COALESCE(MAX(entry_number), 0) FROM ledger_entry",
-                s -> {},
-                rs -> rs.getLong(1))
-            .orElse(0L);
-    return new LedgerHead(lastTx.lastSequence(), lastTx.lastHash(), lastEntry);
+    return queryOne(
+            "SELECT"
+                + " COALESCE((SELECT sequence FROM ledger_transaction ORDER BY sequence DESC LIMIT 1), 0),"
+                + " COALESCE((SELECT hash FROM ledger_transaction ORDER BY sequence DESC LIMIT 1), ?),"
+                + " COALESCE((SELECT MAX(entry_number) FROM ledger_entry), 0)",
+            s -> s.setString(1, TransactionHasher.GENESIS_HASH),
+            rs -> new LedgerHead(rs.getLong(1), rs.getString(2), rs.getLong(3)))
+        .orElseThrow();
   }
 
   @Override

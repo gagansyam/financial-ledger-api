@@ -16,5 +16,6 @@ Each significant design decision is recorded here (PC-3). Every ADR cites at lea
 | [0010](0010-reconciliation-single-snapshot.md) | Reconciliation in one read snapshot | Accepted |
 | [0011](0011-build-quality-gates-and-ci.md) | Build quality gates and CI | Accepted |
 | [0012](0012-structured-logging-and-observability.md) | Structured logging and observability | Accepted |
+| [0013](0013-group-commit-for-serialized-writes.md) | Group commit for serialized writes | Accepted |
 
 To add a decision: copy `0000-template.md` to the next number, fill every section, cite brain notes, and open a pull request. A changed decision gets a new ADR that supersedes the old one; accepted ADRs are not rewritten.
