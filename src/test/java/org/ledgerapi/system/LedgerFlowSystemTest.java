@@ -3,12 +3,36 @@ package org.ledgerapi.system;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.javalin.Javalin;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ledgerapi.application.AuthService;
+import org.ledgerapi.application.AuthService.AdminCredential;
+import org.ledgerapi.application.AuthThrottle;
+import org.ledgerapi.application.HealthService;
+import org.ledgerapi.application.LedgerServices;
+import org.ledgerapi.application.ReconciliationService;
+import org.ledgerapi.application.TransactionService;
+import org.ledgerapi.http.HttpApi;
+import org.ledgerapi.infrastructure.system.SecureRandomTokenGenerator;
+import org.ledgerapi.infrastructure.system.Sha256HashProvider;
+import org.ledgerapi.provider.LedgerStore;
+import org.ledgerapi.provider.StorageException;
+import org.ledgerapi.testing.FastPasswordHasher;
+import org.ledgerapi.testing.ServiceFixture;
 import org.ledgerapi.testing.TestServer;
 import org.ledgerapi.testing.TestServer.Person;
 import org.ledgerapi.testing.TestServer.Reply;
@@ -380,5 +404,97 @@ class LedgerFlowSystemTest {
     }
     assertThat(server.as(a.token(), "GET", "/wallets/" + a.wallet("INR") + "?x=1", null).code())
         .isEqualTo("VALIDATION_ERROR");
+  }
+
+  @Test
+  void reconciliationReturns200WhenConsistentAndWhenInconsistent() throws Exception {
+    Person a = server.person("tara", "INR");
+    Person b = server.person("uma", "INR");
+    server.fund(a.wallet("INR"), 500, "INR");
+    server.transfer(a, b.wallet("INR"), 200, "INR", TestServer.newKey());
+
+    Reply clean = server.reconcile();
+    assertThat(clean.status()).isEqualTo(200);
+    assertThat(clean.json().get("status").asText()).isEqualTo("CONSISTENT");
+    assertThat(clean.json().get("discrepancies")).isEmpty();
+
+    try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + server.database);
+        PreparedStatement ps =
+            conn.prepareStatement(
+                "UPDATE account SET balance = balance + 1 WHERE account_id = ?")) {
+      ps.setString(1, a.wallet("INR"));
+      assertThat(ps.executeUpdate()).isEqualTo(1);
+    }
+
+    Reply corrupt = server.reconcile();
+    assertThat(corrupt.status()).isEqualTo(200);
+    assertThat(corrupt.json().get("status").asText()).isEqualTo("INCONSISTENT");
+    assertThat(corrupt.json().get("discrepancies"))
+        .anySatisfy(d -> assertThat(d.get("check").asText()).isEqualTo("C3"));
+  }
+
+  @Test
+  void reconciliationReturns500WhenSnapshotExecutionFails() throws Exception {
+    Sha256HashProvider hashes = new Sha256HashProvider();
+    try (ServiceFixture f = new ServiceFixture(dir.resolve("failing-recon.db"))) {
+      LedgerStore failingReadStore =
+          new LedgerStore() {
+            @Override
+            public <T> T write(Work<T> work) {
+              return f.store.write(work);
+            }
+
+            @Override
+            public <T> T read(Work<T> work) {
+              throw new StorageException("injected snapshot failure", null);
+            }
+          };
+      String adminHash = hashes.sha256Hex(TestServer.ADMIN_KEY.getBytes(StandardCharsets.UTF_8));
+      AuthThrottle throttle = new AuthThrottle(f.clock);
+      AuthService auth =
+          new AuthService(
+              f.store,
+              new FastPasswordHasher(),
+              new SecureRandomTokenGenerator(),
+              hashes,
+              f.clock,
+              f.ids,
+              throttle,
+              Duration.ofMinutes(60),
+              List.of(new AdminCredential("ops-admin", adminHash)));
+      LedgerServices services =
+          new LedgerServices(
+              new HealthService(f.database, "1.0.0"),
+              f.users,
+              auth,
+              throttle,
+              f.wallets,
+              f.transfers,
+              f.funding,
+              f.reversals,
+              new TransactionService(f.store),
+              new ReconciliationService(failingReadStore, f.clock, hashes, List.of("INR")));
+      Javalin app = HttpApi.create(services, List.of());
+      app.start("127.0.0.1", 0);
+      try {
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest req =
+            HttpRequest.newBuilder(
+                    URI.create("http://127.0.0.1:" + app.port() + "/api/v1/admin/reconciliation"))
+                .header("X-API-Key", TestServer.ADMIN_KEY)
+                .GET()
+                .build();
+        HttpResponse<String> response = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(500);
+        assertThat(response.headers().firstValue("X-Request-Id")).isPresent();
+        assertThat(response.body())
+            .contains("\"INTERNAL_ERROR\"")
+            .doesNotContain("StorageException")
+            .doesNotContain("injected snapshot failure")
+            .doesNotContain(dir.toString());
+      } finally {
+        app.stop();
+      }
+    }
   }
 }
