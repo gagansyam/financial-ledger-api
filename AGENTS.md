@@ -65,8 +65,14 @@ $$\text{Requirement (FR/NFR/SK)} \longrightarrow \text{GitHub Issue} \longrighta
 
 ## 5. Development & CI Commands
 
-* **Run Test Suite:** `pytest tests/ -v`
-* **Run Linting:** `flake8 src/ tests/ scripts/` or `ruff check .`
+* **Build, Test and Coverage Gate:** `./mvnw -B verify` (Spotless, `-Werror` compile, JUnit 5 suite, JaCoCo, shaded jar; `mvnw.cmd -B verify` on Windows)
+* **Fix Formatting:** `./mvnw spotless:apply`
+* **Run a Single Test Class:** `./mvnw -B test -Dtest=LedgerFlowSystemTest`
+* **Run Script Linting:** `flake8 scripts/ --max-line-length=120 --ignore=E501,W503`
+* **Run Product Verification:** `python3 scripts/simulate_transfer.py` (see `skills/simulate-transfer/SKILL.md`)
+* **Run Local Health Check:** `python3 scripts/local_check.py` (see `skills/local-check/SKILL.md`)
 * **Validate Brain Links:** `python3 scripts/validate_brain.py`
+* **Validate ADRs:** `python3 scripts/validate_adrs.py`
 * **Validate Skills:** `python3 scripts/validate_skills.py`
-* **Run Local Health Check:** Follow `skills/local-check/SKILL.md`
+* **Run Performance Benchmarks (NFR-PERF-1 to 5):** `./mvnw -B package -DskipTests` then `python3 scripts/perf_run.py --workdir /tmp/ledger-perf --out docs/perf`
+* **Run End-to-End Demo:** `python3 scripts/demo.py`
