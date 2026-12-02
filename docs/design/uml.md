@@ -468,35 +468,34 @@ The three diagrams show one model; they are split only for readability. Services
 sequenceDiagram
     autonumber
     actor C as Client (USER)
-    participant H as HttpApi + AuthFilter
+    participant H as Endpoint (LedgerRoutes)
     participant T as TransferService
-    participant D as SqliteDatabase
+    participant D as LedgerStore (SqliteDatabase)
     participant I as IdempotencyGuard
     participant P as TransactionPoster
     C->>H: POST /api/v1/transfers<br/>Bearer, Idempotency-Key, JSON
-    H->>H: media type, size, X-Request-Id
-    H->>H: authenticate session → principal user:<id>
-    H->>H: parse + validate (ids, key, amount token)
+    H->>H: media type, bounded body read, X-Request-Id
+    H->>H: AuthService.authenticateSession → principal user:<id>
+    H->>H: BodySchema.validate (ids, key, amount token)
     H->>T: transfer(principal, key, request)
-    T->>D: write(work)
-    D->>D: tryLock(lockTimeout); BEGIN IMMEDIATE
-    T->>T: fingerprint = SHA-256(canonical F)
-    T->>D: load source wallet
+    T->>T: fingerprint = SHA-256(RequestFingerprint.transfer(...))
+    T->>D: write(unit -> execute(...))
+    D->>D: tryLock(lockTimeout), queued writes run in one<br/>BEGIN IMMEDIATE, each in its own SAVEPOINT (ADR-0013)
+    T->>D: unit.findWallet(source)
     alt source missing / not owned
-        T-->>H: 404 NOT_FOUND / 403 FORBIDDEN (rollback)
+        T-->>H: 404 NOT_FOUND / 403 FORBIDDEN (savepoint rolled back)
     end
-    T->>I: lookup(principal, key)
-    I-->>T: none
-    T->>T: destination exists, different wallets, currency, funds, limit
-    T->>P: post(plan)
-    P->>D: MAX(sequence)+1, MAX(entry_number)+1,+2
-    P->>D: last hash (or 64 zeros)
-    P->>P: hash = SHA-256(canonical H)
-    P->>D: INSERT ledger_transaction, 2 × ledger_entry
-    P->>D: UPDATE account balance × 2 (addExact/subtractExact)
-    T->>I: record(principal, key, fingerprint, 201 body)
-    D->>D: COMMIT; unlock
-    T-->>H: StoredResponse(201, body)
+    T->>I: replay(unit, principal, key, fingerprint)
+    I-->>T: empty
+    T->>T: destination exists, different wallets, currency, LedgerRules.apply (funds, limit)
+    T->>P: post(unit, posting)
+    P->>D: unit.head() → last sequence, last hash, last entry number
+    P->>P: hash = SHA-256(TransactionHasher.canonicalInput)
+    P->>D: insertTransaction (transaction + 2 entries)
+    P->>D: updateBalance × 2
+    T->>I: record(unit, principal, key, fingerprint, tx)
+    D->>D: RELEASE savepoint, COMMIT batch, unlock
+    T-->>H: MoneyResult(201, body)
     H-->>C: 201 Created + transaction JSON
     H->>H: log ledger.transaction {transactionId, sequence}
 ```
@@ -508,19 +507,20 @@ sequenceDiagram
     autonumber
     actor C as Client
     participant T as TransferService
-    participant D as SqliteDatabase
+    participant D as LedgerStore (SqliteDatabase)
     participant I as IdempotencyGuard
     C->>T: same principal + key (retry)
+    T->>T: fingerprint
     T->>D: write(work): lock, BEGIN IMMEDIATE
-    T->>T: fingerprint, ownership check
-    T->>I: lookup(principal, key)
+    T->>T: ownership check
+    T->>I: replay(unit, principal, key, fingerprint)
     alt fingerprint equal
         I-->>T: stored (201, original body)
-        D->>D: ROLLBACK (no writes)
+        D->>D: COMMIT (nothing written)
         T-->>C: 201 original body + Idempotency-Replayed: true<br/>(new X-Request-Id)
     else fingerprint differs
-        I-->>T: stored with different fingerprint
-        D->>D: ROLLBACK
+        I-->>T: throws IDEMPOTENCY_KEY_REUSED
+        D->>D: savepoint rolled back
         T-->>C: 422 IDEMPOTENCY_KEY_REUSED
     end
 ```
@@ -536,14 +536,14 @@ sequenceDiagram
     actor B as Request B (key k2)
     participant L as Fair write lock
     participant DB as SQLite (writer)
-    Note over A,B: source balance 100; each debits 60
+    Note over A,B: source balance 100, each debits 60
     A->>L: tryLock
     B->>L: tryLock (waits, fair queue)
     L-->>A: acquired
-    A->>DB: BEGIN IMMEDIATE; balance 100 ≥ 60; post; COMMIT
+    A->>DB: BEGIN IMMEDIATE, balance 100 ≥ 60, post, COMMIT
     A->>L: unlock
     L-->>B: acquired
-    B->>DB: BEGIN IMMEDIATE; balance 40 < 60
+    B->>DB: BEGIN IMMEDIATE, balance 40 < 60
     DB-->>B: ROLLBACK
     B-->>B: 422 INSUFFICIENT_FUNDS (no sequence consumed)
 ```
@@ -559,8 +559,9 @@ sequenceDiagram
     C->>T: POST (money-moving)
     T->>L: tryLock(LEDGER_LOCK_TIMEOUT_MS)
     L-->>T: false (held by long writer)
-    T-->>C: 503 STORAGE_BUSY, Retry-After: 1
-    Note over C: nothing was written; retry with the same key is safe
+    T-->>T: StorageBusyException (work never ran)
+    T-->>C: 503 STORAGE_BUSY, Retry-After: 1 (HttpApi)
+    Note over C: nothing was written, retry with the same key is safe
 ```
 
 ### 2.5 Funding (FR-1.7)
@@ -569,17 +570,18 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor A as Administrator
-    participant H as HttpApi
+    participant H as Endpoint (LedgerRoutes)
     participant F as FundingService
-    participant D as SqliteDatabase
+    participant D as LedgerStore (SqliteDatabase)
     A->>H: POST /admin/wallets/{walletId}/funding<br/>X-API-Key, Idempotency-Key, {amount, currency}
-    H->>H: SHA-256(key) matches LEDGER_ADMIN_KEYS → admin:<principalId>
-    H->>F: fund(principal, key, walletId, request)
+    H->>H: AuthService.authenticateAdmin: SHA-256(key) matches LEDGER_ADMIN_KEYS → admin:<principalId>
+    H->>F: fund(principal, key, walletId, amount, currency)
+    F->>F: fingerprint
     F->>D: write: lock, BEGIN IMMEDIATE
-    F->>F: fingerprint; idempotency lookup
+    F->>F: IdempotencyGuard.replay
     F->>F: wallet exists (404), currency supported (400), matches (422), limit (422)
-    F->>D: post: DEBIT SYSTEM[currency], CREDIT wallet
-    F->>D: record idempotency; COMMIT
+    F->>D: TransactionPoster.post: DEBIT SYSTEM[currency], CREDIT wallet
+    F->>D: record idempotency, COMMIT
     F-->>A: 201 FUNDING transaction
 ```
 
@@ -590,10 +592,11 @@ sequenceDiagram
     autonumber
     actor A as Administrator
     participant R as ReversalService
-    participant D as SqliteDatabase
+    participant D as LedgerStore (SqliteDatabase)
     A->>R: POST /admin/transactions/{id}/reversal {reason?}
+    R->>R: fingerprint
     R->>D: write: lock, BEGIN IMMEDIATE
-    R->>R: fingerprint; idempotency lookup
+    R->>R: IdempotencyGuard.replay
     R->>D: load original
     alt missing
         R-->>A: 404 NOT_FOUND
@@ -604,7 +607,7 @@ sequenceDiagram
     else
         R->>R: mirror: source ↔ destination, same amount/currency
         R->>R: debited wallet funds (SYSTEM exempt), credited limit
-        R->>D: post REVERSAL (reversal_of = id); record key; COMMIT
+        R->>D: post REVERSAL (reversal_of = id), record key, COMMIT
         R-->>A: 201 REVERSAL transaction
     end
 ```
@@ -615,26 +618,27 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as User device
-    participant H as HttpApi
+    participant H as Endpoint (LedgerRoutes)
     participant S as AuthService
-    participant D as SqliteDatabase
+    participant D as LedgerStore (SqliteDatabase)
     U->>H: POST /auth/login {loginName, password}
     H->>S: login(name, password, clientIp)
-    S->>S: throttle check (name, IP)
+    S->>S: AuthThrottle.checkLogin(name, IP)
     S->>D: read app_user by login_name
     S->>S: Argon2id verify (dummy hash if user missing)
     alt invalid
+        S->>S: AuthThrottle.recordLoginFailure
         S-->>U: 401 UNAUTHENTICATED (generic)
     else valid
-        S->>S: token = 32 random bytes, base64url
+        S->>S: token = SecureRandomTokenGenerator (32 bytes, base64url)
         S->>D: write: INSERT user_session(token_hash = SHA-256(token))
         S-->>U: 200 {accessToken, tokenType: Bearer, expiresAt, userId}
     end
     U->>H: GET /wallets/{id}, Authorization: Bearer token
-    H->>S: authenticateBearer(token)
-    S->>D: read session by SHA-256(token); not expired, not revoked
+    H->>S: authenticateSession(token)
+    S->>D: read session by SHA-256(token), not expired, not revoked
     S-->>H: principal user:<userId>
-    H->>H: ownership: wallet.user_id = userId else 403
+    H->>H: WalletService.get: wallet.userId = userId else 403
 ```
 
 ### 2.8 Reconciliation (FR-5.1–FR-5.5)
@@ -644,17 +648,17 @@ sequenceDiagram
     autonumber
     actor A as Administrator
     participant R as ReconciliationService
-    participant D as SqliteDatabase (reader)
+    participant D as LedgerStore (reader connection)
     A->>R: GET /admin/reconciliation
-    R->>D: read(work): one deferred snapshot
-    D-->>R: snapshotSequence, all accounts, transactions, entries (ordered)
-    R->>R: C1 structure, C2 balanced totals (BigInteger)
+    R->>D: read(unit -> unit.snapshot()): one deferred snapshot
+    D-->>R: LedgerSnapshot: currencies, accounts, transactions, entries (ordered)
+    R->>R: Checker: C1 structure, C2 balanced totals (BigInteger)
     R->>R: C3 stored = credits − debits, C4 bounds
     R->>R: C5 conservation + one SYSTEM per currency
     R->>R: C6 gap-free numbering + recompute hash chain
     R->>R: C7 reversal integrity
     R-->>A: 200 {status, checkedAt, snapshotSequence, counts, totals, discrepancies}
-    Note over R: corrupt data ⇒ INCONSISTENT; failure to execute ⇒ 500
+    Note over R: corrupt data ⇒ INCONSISTENT, failure to execute ⇒ 500
 ```
 
 ### 2.9 Startup and graceful shutdown (FR-6.2, FR-6.3)
@@ -672,7 +676,8 @@ sequenceDiagram
     L->>D: open(path, readPoolSize, lockTimeout)
     L->>S: migrate(db, currencies)
     S->>D: write: apply V1..Vn, sync currencies + SYSTEM accounts
-    L->>J: start(listenAddress, port)
+    L->>L: wire LedgerServices (SqliteLedgerStore, Argon2id, AuthThrottle, ...)
+    L->>J: HttpApi.create(services, trustedProxies), start(listenAddress, port)
     Note over M: SIGTERM → shutdown hook
     M->>L: close()
     L->>J: stop() (drain in-flight requests)
