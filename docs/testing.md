@@ -128,7 +128,7 @@ python3 scripts/validate_skills.py && python3 scripts/validate_brain.py && pytho
 | `http.HealthSystemTest` | 7 |
 | `http.HttpSupportTest` | 5 |
 | `infrastructure.sqlite.SchemaMigratorTest` | 11 |
-| `infrastructure.sqlite.SqliteDatabaseTest` | 10 |
+| `infrastructure.sqlite.SqliteDatabaseTest` | 12 |
 | `infrastructure.system.Argon2idPasswordHasherTest` | 3 |
 | `integration.ConcurrencyTest` | 4 |
 | `integration.CrashRecoveryTest` | 3 |
@@ -143,6 +143,14 @@ python3 scripts/validate_skills.py && python3 scripts/validate_brain.py && pytho
 ### 6.2 Skills, Validators and the Contract Mutation Check
 
 `simulate-transfer` (25/25 steps), `local-check` and `demo.py` all report `PASS`; `validate_skills.py` (5 skills), `validate_brain.py` (31 notes), `validate_adrs.py` (13 ADRs) and `flake8 scripts/` pass. Outputs are in `docs/skill_evaluations.md` (Stage 4).
+
+| Skill | Path | Evaluated in | Latest result (Stage 4, on `1.0.0`) |
+|-------|------|--------------|-------------------------------------|
+| `brain-ingest` | `skills/brain/brain-ingest/SKILL.md` | Stages 1, 2, 3, 4 | PASSED |
+| `brain-refine` | `skills/brain/brain-refine/SKILL.md` | Stages 2, 3, 4 | PASSED; inbox empty, `validate_brain.py` 31 notes |
+| `brain-query` | `skills/brain/brain-query/SKILL.md` | Stages 2, 3, 4 | PASSED; every citation resolves to a vault note |
+| `local-check` | `skills/local-check/SKILL.md` | Stages 2, 3, 4 | PASSED; build, tests, start, `/health`, graceful stop, database removed |
+| `simulate-transfer` | `skills/simulate-transfer/SKILL.md` | Stages 3, 4 | PASSED; 25/25 steps, exactly one race winner, reconciliation `CONSISTENT` |
 
 `OpenApiConformanceSystemTest` was checked against two deliberate spec mutations. Removing the documented `404` from `GET /users/{userId}` failed it with `returned undocumented status 404`; removing `Wallet.balance` failed it with `$.balance is not documented`. The restored spec is byte-identical to the original and the test passes.
 
