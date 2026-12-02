@@ -320,7 +320,7 @@ Disposable workspace: /tmp/ledger-local-check-ykh3f9y6
 | Skill Name | Target Stage | Current Status | Verification Gate |
 | :--- | :--- | :--- | :--- |
 | **`brain-ingest`** | Stage 1–4 | **PASSED** | `validate_skills.py` & `validate_brain.py`; Stage 4 note ingested and validated |
-| **`brain-refine`** | Stage 2–4 | **PASSED** | 30 notes validated; inbox empty (`.gitkeep` only); bidirectional links clean |
+| **`brain-refine`** | Stage 2–4 | **PASSED** | 31 notes validated; inbox empty (`.gitkeep` only); bidirectional links clean |
 | **`brain-query`** | Stage 2–4 | **PASSED** | ADR-0001 to ADR-0013 and Stage 3/4 queries with citations; `validate_adrs.py` clean |
 | **`local-check`** | Stage 2–4 | **PASSED** | `1.0.0` full run: build, 163 tests, start, `/health`, graceful stop, cleanup |
 | **`simulate-transfer`** | Stage 3–4 | **PASSED** | `1.0.0` 25/25 steps; race gave exactly one 201 and one 422; reconciliation CONSISTENT |
