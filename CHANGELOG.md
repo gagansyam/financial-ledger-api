@@ -4,7 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+- The brain workflow skills moved to `skills/brain/` (`brain-ingest`, `brain-refine`, `brain-query`); `validate_skills.py` accepts one group folder level.
+- `docs/defect_log.md` renamed to `docs/defects.md`.
+
+### Added
+- `tests/README.md`: index of the automated test suite by category (unit, integration, system, negative, security) and the isolated test database fixtures.
+- `docs/testing.md` §2.1 test cases and a skill evaluation results table in §6.2.
+
 ### Fixed
+- `docs/testing.md` §6.1 lists 12 tests for `SqliteDatabaseTest`, matching the 163-test run.
 - `docs/design/uml.md` and `docs/design/architecture.md` now match the `1.0.0` source tree (`DC-8`); eight sequence diagrams that failed to render are fixed.
 - Stage 4 records, `CONTRIBUTING.md` and `docs/testing.md` state the actual review, CI, tag and branch protection status.
 
