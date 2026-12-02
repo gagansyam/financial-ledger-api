@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+- `docs/design/uml.md` and `docs/design/architecture.md` now match the `1.0.0` source tree (`DC-8`); eight sequence diagrams that failed to render are fixed.
+- Stage 4 records, `CONTRIBUTING.md` and `docs/testing.md` state the actual review, CI, tag and branch protection status.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added

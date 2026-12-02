@@ -9,7 +9,7 @@ status: completed
 
 Session record for PC-9. Tracker: [[projects/stage-4-release]]. Review: [[projects/stage-4-review]].
 
-An AI coding assistant was used during Stage 4. Every change it proposed went through a Stage 4 pull request and was checked before merge with `./mvnw -B verify`, `scripts/demo.py` and CI on Linux and Windows. The pull requests were merged without an approving GitHub review. No API keys, passwords or tokens were pasted into it; the local test configuration uses throwaway values only.
+An AI coding assistant was used during Stage 4. Its changes reached `main` through the Stage 4 pull requests, apart from the direct pushes listed in [[projects/stage-4-review]], and were checked with `./mvnw -B verify` and `scripts/demo.py`; CI ran on Linux and Windows for every PR (two PRs were merged with a red Windows run from `T-D2`). The pull requests were merged without an approving GitHub review. No API keys, passwords or tokens were pasted into it; the local test configuration uses throwaway values only.
 
 ## Session 1: Merging the Stage 4 work (T-31, T-33)
 * **Goal:** combine two Stage 4 drafts (group commit on our branch, gap tests, contract test and docs on the other) into one tree without losing either side.
@@ -24,4 +24,4 @@ An AI coding assistant was used during Stage 4. Every change it proposed went th
 ## Session 3: Review pass (T-34)
 * **Goal:** grade the release against SRS §11.1 and §11.2 and fix gaps.
 * **Outcome:** added §11.2 rows to `docs/traceability.md`, isolated an `Error` thrown by one queued write to that write only, added a test for a failed batch commit, fixed PR reviewer choices so nobody reviews their own commits.
-* **Human check:** full build, demo and CI re-run before merge; the live demo explanation (PC-9).
+* **Human check:** full build and demo before merge, CI on every PR; the live demo explanation (PC-9).
