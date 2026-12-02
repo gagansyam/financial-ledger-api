@@ -19,7 +19,7 @@ SRS §11.2 Stage 4 deliverables: live FR-1–FR-5 HTTP demonstration, live `simu
 | Live OpenAPI 3.0.3 conformance suite (T-33, `NFR-DOC-1`) | `src/test/java/org/ledgerapi/system/OpenApiConformanceSystemTest.java` | Done; all 14 operations exercised and schema-checked in `./mvnw verify` |
 | Gap-closure tests (`FR-1.4`, `FR-5.5`, `NFR-SEC-3`) & `AGENTS.md` §5 | `SqliteDatabaseTest`, `LedgerFlowSystemTest`, `RequestValidationSystemTest`, `AGENTS.md` | Done |
 | Demo script, version `1.0.0`, changelog (T-34) | `scripts/demo.py`, `pom.xml`, `docs/api/openapi.yaml`, `CHANGELOG.md` | Done (`DEMO OVERALL: PASS`; tag `v1.0.0` on `main`, PR #19) |
-| Stage 4 evaluations, defect links & final traceability (`SK-7`) | `docs/skill_evaluations.md`, `docs/defect_log.md`, `docs/traceability.md` | Done |
+| Stage 4 evaluations, defect links & final traceability (`SK-7`) | `docs/skill_evaluations.md`, `docs/defects.md`, `docs/traceability.md` | Done |
 | Stage 4 review note (`SB-2`, `PC-2`) | [[projects/stage-4-review]] | Done |
 
 ## 2. Brain Query for Stage 4 Constraints and Acceptance

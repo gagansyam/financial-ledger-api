@@ -10,7 +10,7 @@ Updated: 2026-11-30 (Stage 4)
 * **File-backed WAL everywhere it matters (DC-2).** Concurrency, crash, integration, system, and performance tests use real files in WAL mode with `synchronous=FULL`, never an in-memory database.
 * **Deterministic inputs.** The clock, ID generator, and hasher sit behind provider ports (DC-4), so tests use `FixedClock` and `SequentialIds` and assert exact hashes, timestamps, and expiry. Performance datasets and load generators use the fixed seed `20261129`.
 * **Assert outcomes, not timings.** Functional race and crash tests check results (exactly one success, balances equal the arithmetic, gap-free sequences, a valid hash chain, a consistent reconciliation) and never depend on wall-clock timings. Timing targets are isolated in the Stage 4 performance harness (`scripts/perf_run.py`).
-* **One regression guard per significant defect (PC-10, TQ-8).** See `docs/defect_log.md`.
+* **One regression guard per significant defect (PC-10, TQ-8).** See `docs/defects.md`.
 
 ## 2. Test Layers
 
@@ -30,6 +30,34 @@ Updated: 2026-11-30 (Stage 4)
 | Health & Demo | SK-2, §11.2 | `scripts/local_check.py`, `scripts/demo.py` | Build, all tests and gates, start, `/health`, graceful stop, database removed; Stage 4 walkthrough of FR-1–FR-5, skills, and traceability |
 
 Crash tests distinguish the two failure kinds the SRS names. `FaultInjectionTest` raises a known failure before the commit inside the JVM and checks the rollback. `CrashRecoveryTest` kills a separate writer process during transfers, reopens the file and checks that recovery left whole transactions only, and that retrying with the original keys posts each transfer exactly once.
+
+### 2.1 Test Cases
+
+Representative cases for each requirement group. Every case is an automated test, and every one passed in the run recorded in §6.1. Each test starts from an empty temporary database.
+
+| ID | Requirement | Input / action | Expected result | Automated test |
+|----|-------------|----------------|-----------------|----------------|
+| TC-01 | FR-1 | Admin funds an INR wallet, the owner transfers part of it, both are read back | `201` for funding and transfer; two entries per transaction, hash chained to the previous one; balances updated exactly | `LedgerFlowSystemTest.fundTransferAndReadBack` |
+| TC-02 | FR-1.4 | Wallet insert fails after its ledger account was inserted | Whole creation rolls back; no orphan account | `SqliteDatabaseTest.walletCreationRollsBackAccountWhenWalletInsertFails` |
+| TC-03 | FR-2 | Send the same transfer twice with the same `Idempotency-Key` | Second call returns the stored `201` body with `Idempotency-Replayed: true`; one transaction only | `LedgerFlowSystemTest.replayReturnsIdenticalResponseAndReusedKeyIsRejected` |
+| TC-04 | FR-2 | Reuse the key with a different amount | `422 IDEMPOTENCY_KEY_REUSED`; nothing posted | `LedgerFlowSystemTest.replayReturnsIdenticalResponseAndReusedKeyIsRejected` |
+| TC-05 | FR-2 | Restart the service, then replay earlier keys | Stored responses returned; no new rows | `IdempotencyRestartTest.replaysAfterRestartAndStateChangesCreateNothing` |
+| TC-06 | FR-3 | Many concurrent debits from one wallet whose total exceeds its balance | Balance never negative; ledger stays balanced | `ConcurrencyTest.sharedSourceNeverOverdraws` |
+| TC-07 | FR-3 | The same key sent from several threads at once | Exactly one transaction posted | `ConcurrencyTest.sameKeyConcurrentlyPostsOnce` |
+| TC-08 | FR-3 | Another connection holds the write lock past the timeout | `StorageBusyException` (`503 STORAGE_BUSY`); a later retry with the same key posts normally | `ConcurrencyTest.heldWriteLockBecomesStorageBusyAndLeavesNoTrace` |
+| TC-09 | FR-3, NFR-REL-1 | Failure injected before each persistence step of transfer, funding and reversal | Complete rollback; no partial entries | `FaultInjectionTest` |
+| TC-10 | NFR-REL-1 | Writer process killed during transfers, then database reopened and keys retried | Only whole transactions remain; each transfer posted exactly once | `CrashRecoveryTest.killedWriterRecoversAndRetryIsExactlyOnce` |
+| TC-11 | FR-4 | Reverse a transfer, then reverse it again | First: mirrored entries, `201`; second: `409 ALREADY_REVERSED` | `LedgerFlowSystemTest.reversalMirrorsOriginalOnceAndOnlyOnce` |
+| TC-12 | FR-4 | Read wallet entries with a page size | Newest first; cursor returns the next page without gaps | `LedgerFlowSystemTest.entriesArePagedNewestFirst` |
+| TC-13 | FR-5 | Clean ledger, then one deliberate corruption per check | Clean: `CONSISTENT`; each corruption reported by C1 to C7 | `ReconciliationCorruptionTest` |
+| TC-14 | FR-5.5 | Reconciliation on consistent, inconsistent and failing snapshots | `200` with status for the first two, `500` when the snapshot fails | `LedgerFlowSystemTest.reconciliationReturns200WhenConsistentAndWhenInconsistent`, `reconciliationReturns500WhenSnapshotExecutionFails` |
+| TC-15 | Negative | Transfer above balance, across currencies, to the same wallet, to an unknown wallet | `422 INSUFFICIENT_FUNDS`, `422 CURRENCY_MISMATCH`, `422 SAME_WALLET_TRANSFER`, `404 NOT_FOUND`; nothing written | `LedgerFlowSystemTest.businessRuleRejectionsLeaveNoTrace` |
+| TC-16 | Negative, TQ-6 | Amounts as decimals, strings, exponents or out of range | `400 INVALID_AMOUNT` | `RequestValidationSystemTest.amountMustBeAnIntegerTokenInRange` |
+| TC-17 | Security, NFR-SEC-3 | SQL injection payloads in login names and fields | Stored and compared as plain data; ledger stays `CONSISTENT` | `RequestValidationSystemTest.sqlInjectionPayloadsAreTreatedAsData` |
+| TC-18 | Security, FR-7 | User transfers from another user's wallet; admin key used for a transfer | `403 FORBIDDEN` in both cases | `LedgerFlowSystemTest.foreignSourceIsForbiddenAndAdminCannotTransfer` |
+| TC-19 | Security, FR-7 | Five failed logins for one name | Next attempt `429 TOO_MANY_REQUESTS` until the window passes | `ThrottleAndLoggingSystemTest.fifthFailureLocksTheLoginNameUntilTheWindowPasses` |
+| TC-20 | FR-7 | Log out, then use the old token; use an expired token | `401 UNAUTHENTICATED` | `LedgerFlowSystemTest.loginLogoutAndExpiry` |
+| TC-21 | NFR-DOC-1 | Call all 14 documented operations on the live server | Statuses, headers, error codes and bodies match `docs/api/openapi.yaml` | `OpenApiConformanceSystemTest` |
 
 ## 3. Quality Gates in `./mvnw verify`
 
@@ -100,7 +128,7 @@ python3 scripts/validate_skills.py && python3 scripts/validate_brain.py && pytho
 | `http.HealthSystemTest` | 7 |
 | `http.HttpSupportTest` | 5 |
 | `infrastructure.sqlite.SchemaMigratorTest` | 11 |
-| `infrastructure.sqlite.SqliteDatabaseTest` | 10 |
+| `infrastructure.sqlite.SqliteDatabaseTest` | 12 |
 | `infrastructure.system.Argon2idPasswordHasherTest` | 3 |
 | `integration.ConcurrencyTest` | 4 |
 | `integration.CrashRecoveryTest` | 3 |
@@ -115,6 +143,14 @@ python3 scripts/validate_skills.py && python3 scripts/validate_brain.py && pytho
 ### 6.2 Skills, Validators and the Contract Mutation Check
 
 `simulate-transfer` (25/25 steps), `local-check` and `demo.py` all report `PASS`; `validate_skills.py` (5 skills), `validate_brain.py` (31 notes), `validate_adrs.py` (13 ADRs) and `flake8 scripts/` pass. Outputs are in `docs/skill_evaluations.md` (Stage 4).
+
+| Skill | Path | Evaluated in | Latest result (Stage 4, on `1.0.0`) |
+|-------|------|--------------|-------------------------------------|
+| `brain-ingest` | `skills/brain/brain-ingest/SKILL.md` | Stages 1, 2, 3, 4 | PASSED |
+| `brain-refine` | `skills/brain/brain-refine/SKILL.md` | Stages 2, 3, 4 | PASSED; inbox empty, `validate_brain.py` 31 notes |
+| `brain-query` | `skills/brain/brain-query/SKILL.md` | Stages 2, 3, 4 | PASSED; every citation resolves to a vault note |
+| `local-check` | `skills/local-check/SKILL.md` | Stages 2, 3, 4 | PASSED; build, tests, start, `/health`, graceful stop, database removed |
+| `simulate-transfer` | `skills/simulate-transfer/SKILL.md` | Stages 3, 4 | PASSED; 25/25 steps, exactly one race winner, reconciliation `CONSISTENT` |
 
 `OpenApiConformanceSystemTest` was checked against two deliberate spec mutations. Removing the documented `404` from `GET /users/{userId}` failed it with `returned undocumented status 404`; removing `Wallet.balance` failed it with `$.balance is not documented`. The restored spec is byte-identical to the original and the test passes.
 
@@ -173,7 +209,7 @@ With one `fsync` per committed transfer, 20 writers queue behind the disk: by Li
 
 Two earlier full runs on 2026-11-30 used the same jar and datasets and are not used for any number above:
 
-* **Run 1 was discarded.** The host was suspended during the wallet-read phase, the 60-minute sessions expired by the wall clock, and 22,142 reads returned 401. The harness of the time counted only successful requests and still reported PASS. Recorded as defect D-6 in [`defect_log.md`](defect_log.md); the harness now fails any run with a 4xx or 5xx, uses a 24-hour session lifetime, and checks for suspends.
+* **Run 1 was discarded.** The host was suspended during the wallet-read phase, the 60-minute sessions expired by the wall clock, and 22,142 reads returned 401. The harness of the time counted only successful requests and still reported PASS. Recorded as defect D-6 in [`defects.md`](defects.md); the harness now fails any run with a 4xx or 5xx, uses a 24-hour session lifetime, and checks for suspends.
 * **Run 2 was superseded.** It was clean (no errors, all `CONSISTENT`), but it showed the monotonic clock running about 3% slow. Converted to real time, its first startup measurement was just over the 5 s target, so it would not have passed `NFR-PERF-5`. The clock-rate correction above was added and the run was repeated as the run reported here.
 
 ## 8. Known Limits

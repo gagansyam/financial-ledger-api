@@ -112,9 +112,9 @@ One row per requirement identifier. The chain is Requirement → Issue → PR �
 | SK-1 | Agent Skills format, brain citation, CI | skills/* | – | `PR #1` (`7baa9b2`) | `scripts/validate_skills.py` in CI (`repository-checks`) | all | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
 | SK-2 | local-check | skills/local-check | – | `PR #1` (`7baa9b2`), `ci/stage-3` (`1ee1432`) | `docs/skill_evaluations.md` Stage 4 (`OVERALL: PASS`) | `local-check` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
 | SK-3 | simulate-transfer | plan T-28 | – | `feat/simulate-transfer` (`6f10b56`), `ci/stage-3` (`1ee1432`) | `docs/skill_evaluations.md` Stage 4 (`OVERALL: PASS`); CI `java` job | `simulate-transfer` | [concurrency-race-conditions-wallets](../brain/resources/concurrency-race-conditions-wallets.md), [reconciliation-algorithms-accounting](../brain/resources/reconciliation-algorithms-accounting.md) | Implemented |
-| SK-4 | brain-ingest | skills/brain-ingest | #14 | Stage 1 + PR #19 | `docs/skill_evaluations.md` Stage 1–4; `validate_brain.py` | `brain-ingest` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
-| SK-5 | brain-refine | skills/brain-refine | #14 | `PR #1` (`7baa9b2`), PR #19 | `docs/skill_evaluations.md` Stage 2–4; `validate_brain.py`, inbox empty | `brain-refine` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
-| SK-6 | brain-query | skills/brain-query | #14 | `PR #1` (`7baa9b2`), PR #19 | `docs/skill_evaluations.md` Stage 2–4; `demo.py` live query | `brain-query` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
+| SK-4 | brain-ingest | skills/brain/brain-ingest | #14 | Stage 1 + PR #19 | `docs/skill_evaluations.md` Stage 1–4; `validate_brain.py` | `brain-ingest` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
+| SK-5 | brain-refine | skills/brain/brain-refine | #14 | `PR #1` (`7baa9b2`), PR #19 | `docs/skill_evaluations.md` Stage 2–4; `validate_brain.py`, inbox empty | `brain-refine` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
+| SK-6 | brain-query | skills/brain/brain-query | #14 | `PR #1` (`7baa9b2`), PR #19 | `docs/skill_evaluations.md` Stage 2–4; `demo.py` live query | `brain-query` | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
 | SK-7 | Evaluations before each stage | docs/skill_evaluations.md | #14 | `docs/stage-3-results` (`b2f425f`), PR #19 | `docs/skill_evaluations.md` Stages 1–4 recorded | all | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md) | Implemented |
 | SK-8 | No credentials in skills | skills/* | – | `PR #1` (`7baa9b2`), `feat/simulate-transfer` (`6f10b56`) | Secret patterns in `scripts/validate_skills.py`; log leak checks in `simulate_transfer.py` & `demo.py` | all | [agentskills-specification-standards](../brain/resources/agentskills-specification-standards.md), [security-validation](../brain/areas/security-validation.md) | Implemented |
 
@@ -161,7 +161,7 @@ One row per requirement identifier. The chain is Requirement → Issue → PR �
 | PC-7 | Issues, PR review, branching, tags, changelog | CONTRIBUTING, plan | #14 | PR #15, PR #16, PR #17, PR #18, PR #19; `CHANGELOG.md` (`1.0.0`) | Issues for `D-1`..`D-6`, the gap tests and `T-31`..`T-34`; one branch and PR per task, each with a requested reviewer, merged into `main`; tag `v1.0.0` | n/a: GitHub workflow | [stage-4-review](../brain/projects/stage-4-review.md) | Partial: PRs merged without an approving review |
 | PC-8 | CI on push/PR, isolated DB, all checks | ADR-0011, ci.yml | – | `PR #1` (`7baa9b2`), `ci/stage-3` (`1ee1432`) | `.github/workflows/ci.yml`; runs `45686336026` and `46427135399` (release `f8cf464`) green on all 4 jobs | `local-check` | [hexagonal-architecture-provider-ports](../brain/resources/hexagonal-architecture-provider-ports.md) | Implemented |
 | PC-9 | Human review of AI changes, session notes | CONTRIBUTING | – | `PR #1`–`PR #3`; Stage 4 PRs | Build and demo run locally before each merge, CI on every PR (PRs #16 and #17 merged with a red Windows run from `T-D2`, already fixed on `main`; release `f8cf464` green), and the live team explanation; AI session notes in `brain/projects/stage-4-ai-session.md`; vault logs in `brain/log.md` | n/a: human review gate | [stage-4-ai-session](../brain/projects/stage-4-ai-session.md) | Partial: no approving GitHub review on the Stage 4 PRs |
-| PC-10 | Regression test per defect | plan T-30 | #14 | `docs/stage-3-results` (`b2f425f`), PR #19 | `docs/defect_log.md` (`D-1`..`D-6`, each with an issue, a fix and a regression guard) | n/a: defect log inspection | [stage-4-review](../brain/projects/stage-4-review.md) | Implemented |
+| PC-10 | Regression test per defect | plan T-30 | #14 | `docs/stage-3-results` (`b2f425f`), PR #19 | `docs/defects.md` (`D-1`..`D-6`, each with an issue, a fix and a regression guard) | n/a: defect log inspection | [stage-4-review](../brain/projects/stage-4-review.md) | Implemented |
 
 ## Assumptions
 
@@ -195,7 +195,7 @@ Run at the start of Stage 4 (it found the `FR-1.4`, `FR-5.5` and `NFR-SEC-3` gap
 | TQ-5 CI isolation | `@TempDir` per test, temporary directories in every script, CI on fresh runners | Met |
 | TQ-6 Precision | `docs/testing.md` §2 Precision row, CI floating-point grep | Met |
 | TQ-7 Skills | `docs/skill_evaluations.md` (Stage 4) | Met |
-| TQ-8 Regression | `docs/defect_log.md` `D-1`..`D-6` | Met |
+| TQ-8 Regression | `docs/defects.md` `D-1`..`D-6` | Met |
 | §8.1 Security, Reconciliation | `docs/testing.md` §2 | Met |
 | §8.1 Performance | `scripts/perf_run.py`, `docs/perf/`, `docs/testing.md` §7 | See `NFR-PERF-1`..`5` rows |
 | §11.1 item 1 Verification evidence | This matrix | Met |

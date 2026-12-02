@@ -27,8 +27,9 @@ A standalone backend service for user wallets that records every money movement 
 | OpenAPI 3.0.3 specification | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
 | Architecture Decision Records | [`docs/adr/README.md`](docs/adr/README.md) (`0001`–`0013`) |
 | Development plan & traceability | [`docs/plan.md`](docs/plan.md), [`docs/traceability.md`](docs/traceability.md) |
+| Automated test suite | [`tests/README.md`](tests/README.md) (index by category; code in [`src/test/java`](src/test/java)) |
 | Testing plan, CI & results | [`docs/testing.md`](docs/testing.md) |
-| Defect log & skill evaluations | [`docs/defect_log.md`](docs/defect_log.md), [`docs/skill_evaluations.md`](docs/skill_evaluations.md) |
+| Defect log & skill evaluations | [`docs/defects.md`](docs/defects.md), [`docs/skill_evaluations.md`](docs/skill_evaluations.md) |
 | Contributing & changelog | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---

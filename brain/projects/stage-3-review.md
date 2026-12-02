@@ -7,7 +7,7 @@ status: completed
 
 # Stage 3 Review: Testing and Continuous Integration
 
-Review note for SB-2 and PC-2. Tracker: [[projects/stage-3-testing]]. Results: `docs/testing.md`, `docs/skill_evaluations.md` (Stage 3), `docs/defect_log.md`.
+Review note for SB-2 and PC-2. Tracker: [[projects/stage-3-testing]]. Results: `docs/testing.md`, `docs/skill_evaluations.md` (Stage 3), `docs/defects.md`.
 
 ## 1. What Worked
 * **Outcome assertions instead of timing assertions.** The concurrency, crash and race tests check only results (exactly one success, balances equal to the arithmetic, a consistent reconciliation, gap-free sequences). Repeated runs of the two-request race in `simulate-transfer` gave the same outcome every time [[resources/crash-safety-and-deterministic-testing]].

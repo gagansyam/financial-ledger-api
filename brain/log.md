@@ -90,3 +90,14 @@ This file chronologically tracks all agent operations, setup procedures, knowled
   * Updated the component diagram and package table in `docs/design/architecture.md`.
   * Corrected [[projects/stage-4-review]], [[projects/stage-4-ai-session]], `CONTRIBUTING.md`, `docs/testing.md` and `docs/traceability.md`: PRs #16 and #17 were merged with a red Windows run, some commits reached `main` without a PR, only `v1.0.0` is tagged, and branch protection is not enabled.
 * **Status:** All 14 Mermaid diagrams render; validators pass. `PC-7` and `PC-9` stay Partial until the PRs get approving reviews.
+
+## 2026-12-03 — Repository Layout Matched to the Stage 2 and Stage 3 Briefs
+
+* **Author:** Sankalp (Sankalp-G2006), Gagan (gagansyam), Sairangareddy (Sairangareddy2006) and Santosh (SantoshReddy0603)
+* **Goal:** Put every Stage 2 and Stage 3 deliverable at the path the course briefs name.
+* **Actions Taken:**
+  * Moved `brain-ingest`, `brain-refine` and `brain-query` to `skills/brain/`; `validate_skills.py` now finds skills one group folder deep.
+  * Renamed `docs/defect_log.md` to `docs/defects.md` and updated every reference.
+  * Added `tests/README.md`, an index of the suite in `src/test/java` by category, and test cases TC-01 to TC-21 plus a skill results table in `docs/testing.md`.
+  * Corrected the `SqliteDatabaseTest` count in `docs/testing.md` §6.1 (12, not 10).
+* **Status:** All 5 skills, 13 ADRs and 31 notes validate. See [[projects/stage-2-review]] and [[projects/stage-3-review]].
