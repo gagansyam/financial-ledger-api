@@ -1,6 +1,6 @@
 # Architecture and Design
 
-**Stage:** 2 (Design) · **Specification:** [`docs/srs.pdf`](../srs.pdf) · **Decisions:** [`docs/adr/`](../adr/README.md)
+**Stage:** 2 (Design), updated at Stage 4 · **Specification:** [`docs/srs.pdf`](../srs.pdf) · **Decisions:** [`docs/adr/`](../adr/README.md)
 
 This document describes how the Financial Ledger & Digital Wallet API is built: its components, the paths a request takes, where each invariant is enforced, and how the design is verified. Diagrams are in [`uml.md`](uml.md) (class and sequence) and [`data-model.md`](data-model.md) (ER and physical schema).
 
@@ -11,7 +11,7 @@ This document describes how the Financial Ledger & Digital Wallet API is built: 
 | Driver | Source | Design response |
 |--------|--------|-----------------|
 | Every balance change is a balanced two-entry transaction | BR-4, FR-1.8 | Services build both entries together; DB trigger checks each entry against its transaction; reconciliation C1–C3 |
-| No lost updates, no overdraft under concurrency | FR-3.1–FR-3.3 | One writer connection, fair lock, `BEGIN IMMEDIATE` ([ADR-0003](../adr/0003-sqlite-write-serialization.md)) |
+| No lost updates, no overdraft under concurrency | FR-3.1–FR-3.3 | One writer connection, fair lock, `BEGIN IMMEDIATE`, group commit ([ADR-0003](../adr/0003-sqlite-write-serialization.md), [ADR-0013](../adr/0013-group-commit-for-serialized-writes.md)) |
 | Retries never duplicate money movement | FR-2.5–FR-2.10, NFR-REL-4 | Idempotency record committed in the same transaction ([ADR-0005](../adr/0005-idempotency-records.md)) |
 | History is immutable and tamper-evident | BR-8, FR-4.1, FR-4.5 | Append-only triggers, SHA-256 hash chain ([ADR-0004](../adr/0004-canonical-json-and-hash-chain.md), [ADR-0007](../adr/0007-schema-constraints-and-append-only-triggers.md)) |
 | Exact integer money | BR-1, BR-12, DC-5 | `long` minor units, token-level parsing, checked arithmetic ([ADR-0006](../adr/0006-money-and-numeric-representation.md)) |
@@ -41,20 +41,22 @@ One process owns one database file (A-2). The default listen address is `127.0.0
 ```mermaid
 flowchart TB
     subgraph http["http (Javalin adapter)"]
-      routes["Route handlers"] --- auth["AuthFilter"] --- json["RequestParser / JSON writer"] --- errors["Error mapping"]
+      routes["HttpApi, LedgerRoutes, RouteTable"] --- endpoint["Endpoint (auth, body, ids, key)"] --- json["BodySchema, JsonBody"] --- errors["ErrorResponses, RequestIds, LogSanitizer"]
     end
     subgraph application["application (use cases)"]
       us["UserService"] --- ws["WalletService"] --- ts["TransferService"] --- fs["FundingService"]
-      rs["ReversalService"] --- recon["ReconciliationService"] --- as["AuthService"] --- hs["HealthService"]
+      rs["ReversalService"] --- recon["ReconciliationService"] --- as["AuthService, AuthThrottle"] --- hs["HealthService"]
+      tx["TransactionService"] --- guard["IdempotencyGuard"] --- poster["TransactionPoster"]
     end
     subgraph domain["domain (pure rules and values)"]
-      money["Money, CurrencyCode, ids"] --- rules["LedgerRules"] --- canon["CanonicalJson, TransactionHasher"] --- codes["ErrorCode, LedgerException"]
+      money["Money, CurrencyCode, Ids"] --- rules["LedgerRules"] --- canon["CanonicalJson, TransactionHasher,<br/>RequestFingerprint"] --- codes["ErrorCode, LedgerException"]
+      records["User, Wallet, Account, LedgerTransaction,<br/>Entry, Session, IdempotencyRecord, Principal"]
     end
     subgraph provider["provider (ports)"]
-      ports["ClockProvider, IdGenerator, HashProvider,<br/>PasswordHasher, TokenGenerator,<br/>LedgerStore, StorageProbe"]
+      ports["ClockProvider, IdGenerator, HashProvider,<br/>PasswordHasher, TokenGenerator,<br/>LedgerStore, LedgerUnit, StorageProbe"]
     end
     subgraph infra["infrastructure (adapters)"]
-      sqlite["sqlite: SqliteDatabase, SchemaMigrator,<br/>Sqlite*Repository"] --- system["system: SystemClock, RandomUuidGenerator,<br/>Sha256HashProvider, Argon2idPasswordHasher"]
+      sqlite["sqlite: SqliteDatabase, SchemaMigrator,<br/>SqliteLedgerStore, SqliteLedgerUnit"] --- system["system: SystemClock, RandomUuidGenerator,<br/>Sha256HashProvider, Argon2idPasswordHasher,<br/>SecureRandomTokenGenerator"]
     end
     http --> application --> domain
     application --> provider
@@ -70,12 +72,12 @@ Dependencies point inward only. `domain` imports nothing outside the JDK; `appli
 | Package | Responsibility | Status |
 |---------|----------------|--------|
 | `org.ledgerapi.config` | Environment configuration, validation without echoing values | Implemented |
-| `org.ledgerapi.domain` | Money, identifiers, timestamps, error catalogue, ledger rules, canonical JSON, hashing input | Partly implemented (`ErrorCode`, `LedgerException`, `FieldError`, `Timestamps`) |
-| `org.ledgerapi.provider` | Ports for clock, IDs, hashing, storage | Implemented: `ClockProvider`, `IdGenerator`, `HashProvider`, `StorageProbe`; planned: `PasswordHasher`, `TokenGenerator`, `LedgerStore` |
-| `org.ledgerapi.application` | Use cases and transaction boundaries | `HealthService`, `BuildInfo` implemented; the rest planned ([plan](../plan.md)) |
-| `org.ledgerapi.infrastructure.sqlite` | Connections, pragmas, migrations, repositories | `SqliteDatabase`, `SchemaMigrator`, schema V1 implemented |
-| `org.ledgerapi.infrastructure.system` | System clock, UUID v4, SHA-256, Argon2id | Clock, UUID and SHA-256 implemented |
-| `org.ledgerapi.http` | Routing, request IDs, error envelope, request logging, handlers | Pipeline and `/health` implemented |
+| `org.ledgerapi.domain` | Money, identifiers, timestamps, error catalogue, ledger rules, canonical JSON, hashing input, entity records | Implemented |
+| `org.ledgerapi.provider` | Ports for clock, IDs, hashing, passwords, tokens, storage (`LedgerStore`, `LedgerUnit`, `LedgerSnapshot`) | Implemented |
+| `org.ledgerapi.application` | Use cases and transaction boundaries | Implemented |
+| `org.ledgerapi.infrastructure.sqlite` | Connections, pragmas, group commit, migrations, `LedgerStore`/`LedgerUnit` adapters | Implemented |
+| `org.ledgerapi.infrastructure.system` | System clock, UUID v4, SHA-256, Argon2id, session tokens | Implemented |
+| `org.ledgerapi.http` | Routing, authentication, body validation, request IDs, error envelope, request logging, handlers | Implemented: all routes in SRS §4 |
 
 ---
 
@@ -96,7 +98,7 @@ request ─► X-Request-Id ─► route/method (404/405) ─► media type (415
         ─► authenticate (401) ─► authorize role (403)
         ─► parse + structural validation (400 VALIDATION_ERROR / INVALID_AMOUNT / MALFORMED_ID /
            MISSING_IDEMPOTENCY_KEY / INVALID_IDEMPOTENCY_KEY)
-        ─► [money-moving] write lock (503) ─► fingerprint ─► ownership (404/403)
+        ─► [money-moving] fingerprint ─► write lock (503) ─► ownership (404/403)
            ─► replay (201 + Idempotency-Replayed) | key reuse (422)
            ─► business rules (400 UNSUPPORTED_CURRENCY / 422 ...) ─► writes ─► commit ─► 201
         ─► [reads] read snapshot ─► existence (404) ─► ownership (403) ─► 200
@@ -105,7 +107,7 @@ request ─► X-Request-Id ─► route/method (404/405) ─► media type (415
 
 ### 4.3 Money-moving write path (FR-3.1)
 
-All steps below run inside **one** `BEGIN IMMEDIATE` transaction on the single writer connection, under the fair write lock. Sequence diagrams for new transfers, replays, races, lock timeouts, funding and reversal are in [`uml.md` §2](uml.md#2-sequence-diagrams).
+Step 1 runs before the write lock is taken. Steps 2 onward run inside one `BEGIN IMMEDIATE` transaction on the single writer connection, under the fair write lock; with group commit each request runs in its own savepoint, so a failed request rolls back only its own changes ([ADR-0013](../adr/0013-group-commit-for-serialized-writes.md)). Sequence diagrams for new transfers, replays, races, lock timeouts, funding and reversal are in [`uml.md` §2](uml.md#2-sequence-diagrams).
 
 1. Compute the request fingerprint ([ADR-0004](../adr/0004-canonical-json-and-hash-chain.md)).
 2. Transfer only: load the source wallet (404 if absent) and check it belongs to the session user (403).

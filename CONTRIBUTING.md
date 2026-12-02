@@ -10,7 +10,7 @@ This repository follows the process requirements in [`docs/srs.pdf`](docs/srs.pd
 3. **Commit with Conventional Commits.** `type(scope): summary` in the imperative, at most 72 characters.
    * Types: `feat`, `fix`, `test`, `docs`, `refactor`, `build`, `ci`, `chore`.
    * Reference the issue in the body: `Refs #12` or `Closes #12`.
-4. **Open a pull request** into `main` with the template below. `main` is never pushed to directly.
+4. **Open a pull request** into `main` with the template below. Changes reach `main` only through a reviewed pull request.
 5. **Review.** At least one other team member approves. The reviewer checks behaviour, tests, the traceability row and any AI-assisted change line by line (PC-9).
 6. **Merge** with a squash or merge commit once CI is green.
 
@@ -31,7 +31,7 @@ Changes to `brain/` go through the same branch and PR flow (SB-5). New material 
 ## Releases
 
 * Versions follow Semantic Versioning. The Maven version is bumped in the release PR.
-* Each stage ends with an annotated tag: `stage-2`, `stage-3`, and `v1.0.0` for the final delivery.
+* The final delivery is tagged `v1.0.0` (annotated). Stages 1 to 3 were not tagged; their state is recorded in `CHANGELOG.md` and the stage notes in `brain/projects/`.
 * [`CHANGELOG.md`](CHANGELOG.md) is updated in the same PR, under `Unreleased` until tagged.
 
 ## Local commands
