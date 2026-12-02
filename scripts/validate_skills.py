@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Validates that all agent skills conform to the agentskills.io specification:
-1. Each skill lives in skills/<skill-name>/SKILL.md
+1. Each skill lives in skills/<skill-name>/SKILL.md, or one group level deeper
+   in skills/<group>/<skill-name>/SKILL.md (for example skills/brain/).
 2. Folder name matches the frontmatter 'name' property.
 3. Frontmatter contains 'name' and 'description'.
 4. The skill cites at least one existing brain note via a [[wikilink]] (SK-1, SB-3).
@@ -54,9 +55,23 @@ def validate_skills() -> int:
         return 1
 
     errors = []
-    skill_dirs = [d for d in SKILLS_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")]
+    skill_dirs = []
+    for entry in sorted(SKILLS_DIR.iterdir()):
+        if not entry.is_dir() or entry.name.startswith("."):
+            continue
+        if (entry / "SKILL.md").exists():
+            skill_dirs.append(entry)
+            continue
+        members = sorted(d for d in entry.iterdir() if d.is_dir() and not d.name.startswith("."))
+        if not members:
+            errors.append(f"Missing SKILL.md in {entry.relative_to(ROOT)}")
+        for member in members:
+            if (member / "SKILL.md").exists():
+                skill_dirs.append(member)
+            else:
+                errors.append(f"Missing SKILL.md in {member.relative_to(ROOT)}")
 
-    if not skill_dirs:
+    if not skill_dirs and not errors:
         print("Warning: No skills found under skills/")
         return 0
 
@@ -64,9 +79,6 @@ def validate_skills() -> int:
 
     for sdir in skill_dirs:
         skill_file = sdir / "SKILL.md"
-        if not skill_file.exists():
-            errors.append(f"Missing SKILL.md in {sdir.relative_to(ROOT)}")
-            continue
 
         content = skill_file.read_text(encoding="utf-8")
         fm = parse_frontmatter(content)
