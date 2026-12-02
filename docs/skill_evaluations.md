@@ -10,7 +10,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-16
 * **Evaluated By:** Antigravity AI Assistant
-* **Skill Path:** `skills/brain-ingest/SKILL.md`
+* **Skill Path:** `skills/brain/brain-ingest/SKILL.md`
 * **Test Objective:** Ingest 10 foundational technical research notes into `brain/resources/` with valid YAML frontmatter, grounded content, and bidirectional `[[wikilinks]]`.
 * **Execution Details:**
   * Ingested 10 notes:
@@ -46,7 +46,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-20
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-ingest/SKILL.md`
+* **Skill Path:** `skills/brain/brain-ingest/SKILL.md`
 * **Test Objective:** Ingest the design research behind Stage 2 decisions as notes with the frontmatter and sections the skill requires.
 * **Execution Details:** Four notes were added: hexagonal architecture and provider ports, canonical JSON and hash chains, Argon2id password hashing and session tokens, authentication and sessions. Each maps to FR/NFR IDs and was logged in `brain/log.md`.
 * **Verification:** `python3 scripts/validate_brain.py` checks the frontmatter fields, the status per folder and the links.
@@ -56,7 +56,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-20
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-refine/SKILL.md`
+* **Skill Path:** `skills/brain/brain-refine/SKILL.md`
 * **Test Objective:** Triage inbox notes into PARA, update the index and log, and leave zero broken links.
 * **Execution Details:**
   * Three notes moved to `resources/` and one to `areas/`, with the status changed from `inbox` to `resource`/`area`.
@@ -74,7 +74,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-20
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-query/SKILL.md`
+* **Skill Path:** `skills/brain/brain-query/SKILL.md`
 * **Test Objective:** Draft ADRs and answer design questions where every claim cites a brain note or an SRS requirement.
 * **Execution Details:** Used to draft ADR-0001 to ADR-0012. Each ADR's context cites notes with wikilinks and lists them under *Brain notes*. Example question: "How should concurrent debits on one wallet be serialised?" The answer is ADR-0003, citing `sqlite-wal-locking-mechanics`, `concurrency-race-conditions-wallets` and `concurrency-acid`.
 * **Verification Command:** `python3 scripts/validate_adrs.py`
@@ -103,7 +103,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
   OVERALL: PASS
   ```
-* **Result:** ****PASSED****
+* **Result:** **PASSED**
 
 ---
 
@@ -113,7 +113,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-25
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-ingest/SKILL.md`
+* **Skill Path:** `skills/brain/brain-ingest/SKILL.md`
 * **Test Objective:** Ingest the sources behind the Stage 3 test design into `brain/inbox/` with frontmatter, the required sections and FR/NFR mappings.
 * **Execution Details:** One note from SQLite "Atomic Commit In SQLite" and Fowler "Eradicating Non-Determinism in Tests", mapped to FR-3.8, NFR-REL-1, NFR-REL-2, TQ-1 and TQ-5.
 * **Verification Command:** `python3 scripts/validate_brain.py`
@@ -123,7 +123,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-25
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-refine/SKILL.md`
+* **Skill Path:** `skills/brain/brain-refine/SKILL.md`
 * **Test Objective:** Triage the inbox note into PARA and link it both ways.
 * **Execution Details:** Moved to `resources/crash-safety-and-deterministic-testing.md` (`status: resource`), linked from `areas/concurrency-acid` and `index.md`; inbox empty again.
 * **Verification Command:** `python3 scripts/validate_brain.py`
@@ -133,7 +133,7 @@ This document records deterministic evaluations of all Agent Skills required by 
 
 * **Evaluation Date:** 2026-11-25
 * **Evaluated By:** Developer
-* **Skill Path:** `skills/brain-query/SKILL.md`
+* **Skill Path:** `skills/brain/brain-query/SKILL.md`
 * **Test Objective:** Answer a Stage 3 design question with citations only.
 * **Execution Details:** "How must the simulate-transfer race be built so its outcome is deterministic?" Answer recorded in `brain/projects/stage-3-testing.md` §2, citing two resource notes, one area note, ADR-0003 and SRS FR-3.1, FR-3.5 and SK-3. It drove the fix for defect D-2.
 * **Result:** **PASSED**
@@ -206,7 +206,7 @@ Disposable workspace: /tmp/ledger-local-check-ykh3f9y6
 
 * **Evaluation Date:** 2026-11-30
 * **Evaluated By:** Gagan (gagansyam)
-* **Skill Path:** `skills/brain-ingest/SKILL.md`
+* **Skill Path:** `skills/brain/brain-ingest/SKILL.md`
 * **Test Objective:** Ingest the Stage 4 research on WAL commit cost under `synchronous=FULL`, group commit and live OpenAPI conformance testing into `brain/inbox/` with the required frontmatter, sources and requirement IDs.
 * **Execution Details:** Wrote `sqlite-wal-performance-and-contract-testing.md` into `brain/inbox/` (`status: inbox`) citing the SQLite WAL and OpenAPI 3.0.3 documentation, mapped to `NFR-PERF-1` to `NFR-PERF-5` (`T-31`) and `NFR-DOC-1` (`T-33`).
 * **Verification Command:** `python3 scripts/validate_skills.py && python3 scripts/validate_brain.py`
@@ -216,7 +216,7 @@ Disposable workspace: /tmp/ledger-local-check-ykh3f9y6
 
 * **Evaluation Date:** 2026-11-30
 * **Evaluated By:** Gagan (gagansyam)
-* **Skill Path:** `skills/brain-refine/SKILL.md`
+* **Skill Path:** `skills/brain/brain-refine/SKILL.md`
 * **Test Objective:** Move the Stage 4 inbox note into PARA, link it both ways, leave `brain/inbox/` empty and keep every wikilink valid.
 * **Execution Details:** Moved to `brain/resources/sqlite-wal-performance-and-contract-testing.md` (`status: resource`), linked from `brain/areas/concurrency-acid.md`, `brain/areas/ledger-architecture.md`, `brain/index.md`, ADR-0013 and the Stage 4 tracker. `brain/inbox/` holds only `.gitkeep`.
 * **Verification Command:** `python3 scripts/validate_brain.py`
@@ -231,7 +231,7 @@ Disposable workspace: /tmp/ledger-local-check-ykh3f9y6
 
 * **Evaluation Date:** 2026-11-30
 * **Evaluated By:** Gagan (gagansyam)
-* **Skill Path:** `skills/brain-query/SKILL.md`
+* **Skill Path:** `skills/brain/brain-query/SKILL.md`
 * **Test Objective:** Answer Stage 4 questions only from vault notes, ADRs and the SRS, with every citation resolving.
 * **Execution Details:** Drafted ADR-0013 (group commit) from [[resources/sqlite-wal-performance-and-contract-testing]] and [[resources/sqlite-wal-locking-mechanics]]; recorded the release-constraints query in `brain/projects/stage-4-release.md` §2. `scripts/demo.py` Part 2 runs a live query on write serialization and checks that its citations resolve.
 * **Verification Command:** `python3 scripts/validate_adrs.py && python3 scripts/demo.py`

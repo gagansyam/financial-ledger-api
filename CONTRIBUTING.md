@@ -26,7 +26,7 @@ This repository follows the process requirements in [`docs/srs.pdf`](docs/srs.pd
 
 ## Second brain changes
 
-Changes to `brain/` go through the same branch and PR flow (SB-5). New material enters `brain/inbox/` through `skills/brain-ingest` and is triaged with `skills/brain-refine`. Each run gets a line in `brain/log.md` with the author.
+Changes to `brain/` go through the same branch and PR flow (SB-5). New material enters `brain/inbox/` through `skills/brain/brain-ingest` and is triaged with `skills/brain/brain-refine`. Each run gets a line in `brain/log.md` with the author.
 
 ## Releases
 
