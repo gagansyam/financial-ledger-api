@@ -1,14 +1,14 @@
 # UML Diagrams
 
-**Stage:** 2 (Design) · **Requirement:** DC-8 · **Architecture:** [`architecture.md`](architecture.md) · **Schema:** [`data-model.md`](data-model.md)
+**Stage:** 2 (Design), updated at Stage 4 · **Requirement:** DC-8 · **Architecture:** [`architecture.md`](architecture.md) · **Schema:** [`data-model.md`](data-model.md)
 
-Class names match the source tree under `src/main/java/org/ledgerapi`. Classes marked `<<planned>>` are designed here and implemented in Stage 3 ([plan](../plan.md)); every other class already exists. A material change to any class or flow shown here must update this file in the same pull request (DC-8).
+Class names match the source tree under `src/main/java/org/ledgerapi` at release `v1.0.0`. Every class shown exists; nested records such as `TransferService.TransferRequest` appear inside their owner. A material change to any class or flow shown here must update this file in the same pull request (DC-8).
 
 ---
 
 ## 1. Class Diagram
 
-### 1.1 Domain and provider ports
+### 1.1 Domain
 
 ```mermaid
 classDiagram
@@ -41,51 +41,149 @@ classDiagram
         STORAGE_BUSY
         DATABASE_UNAVAILABLE
         INTERNAL_ERROR
-        +int httpStatus()
+        +httpStatus() int
     }
     class LedgerException {
-        +ErrorCode code()
-        +List~FieldError~ details()
+        +code() ErrorCode
+        +details() List~FieldError~
     }
     class FieldError {
         <<record>>
-        +String field
-        +String rule
-    }
-    class Timestamps {
-        +format(Instant) String$
-    }
-    class Money {
-        <<planned>>
-        +long minorUnits
-        +CurrencyCode currency
-        +plus(Money) Money
-        +minus(Money) Money
-    }
-    class LedgerRules {
-        <<planned>>
-        +checkTransfer(TransferRequest, AccountState, AccountState)
-        +checkReversal(TransactionRecord, AccountState, AccountState)
-        +MAX_AMOUNT long$
-        +MAX_WALLET_BALANCE long$
-    }
-    class CanonicalJson {
-        <<planned>>
-        +write(Map) String$
-    }
-    class TransactionHasher {
-        <<planned>>
-        +hash(TransactionRecord, String previousHash) String
-    }
-    class RequestFingerprint {
-        <<planned>>
-        +of(Operation, Map path, Map body) String
+        field, rule
     }
     LedgerException --> ErrorCode
     LedgerException --> "0..*" FieldError
-    TransactionHasher ..> CanonicalJson
-    RequestFingerprint ..> CanonicalJson
 
+    class User {
+        <<record>>
+        userId, loginName, displayName, passwordHash, createdAt
+    }
+    class Wallet {
+        <<record>>
+        walletId, userId, currency, long balance, createdAt
+    }
+    class Account {
+        <<record>>
+        accountId, AccountKind kind, currency, long balance
+        +isWallet() boolean
+    }
+    class AccountKind {
+        <<enumeration>>
+        WALLET
+        SYSTEM
+    }
+    class LedgerTransaction {
+        <<record>>
+        transactionId, long sequence, TransactionType type
+        sourceAccountId, destinationAccountId, long amount, currency
+        reference, reason, reversalOf, createdAt, previousHash, hash
+        +touches(accountId) boolean
+    }
+    class TransactionType {
+        <<enumeration>>
+        FUNDING
+        TRANSFER
+        REVERSAL
+    }
+    class Entry {
+        <<record>>
+        long entryNumber, transactionId, accountId
+        Direction direction, long amount, currency, createdAt
+    }
+    class Direction {
+        <<enumeration>>
+        DEBIT
+        CREDIT
+    }
+    class Session {
+        <<record>>
+        sessionId, userId, tokenHash, createdAt, expiresAt, revokedAt
+        +isActiveAt(Instant) boolean
+    }
+    class IdempotencyRecord {
+        <<record>>
+        principalId, idempotencyKey, fingerprint
+        responseStatus, responseBody, transactionId, createdAt
+    }
+    class Principal {
+        <<record>>
+        Role role, id, sessionId
+        +user(userId, sessionId) Principal$
+        +admin(principalId) Principal$
+        +isAdmin() boolean
+        +idempotencyPrincipal() String
+    }
+    class Role {
+        <<enumeration>>
+        USER
+        ADMIN
+    }
+    Account --> AccountKind
+    LedgerTransaction --> TransactionType
+    LedgerTransaction *-- "2" Entry
+    Entry --> Direction
+    Principal --> Role
+
+    class Money {
+        <<record>>
+        long minorUnits, CurrencyCode currency
+        +transactionAmount(long, CurrencyCode) Money$
+        +walletBalance(long, CurrencyCode) Money$
+        +creditWallet(Money) Money
+        +debitWallet(Money) Money
+    }
+    class CurrencyCode {
+        <<record>>
+        code
+        +of(String) CurrencyCode$
+        +isWellFormed(String) boolean$
+    }
+    class LedgerRules {
+        +MAX_AMOUNT long$
+        +MAX_WALLET_BALANCE long$
+        +isValidAmount(long) boolean$
+        +apply(Account debited, Account credited, long) Postings$
+    }
+    class CanonicalJson {
+        +canonical(Object) String$
+        +write(Object) String$
+    }
+    class TransactionHasher {
+        +canonicalInput(LedgerTransaction) String$
+        +canonicalInput(HashInput) String$
+    }
+    class RequestFingerprint {
+        +transfer(source, destination, amount, currency, reference) String$
+        +funding(walletId, amount, currency) String$
+        +reversal(transactionId, reason) String$
+    }
+    class Ids {
+        +isValid(String) boolean$
+        +require(field, value) String$
+    }
+    class Identifiers {
+        +requireIdempotencyKey(String) String$
+    }
+    class TextRules {
+        +isWellFormed(String) boolean$
+        +isPlainText(text, min, max) boolean$
+    }
+    class Timestamps {
+        +format(Instant) String$
+        +parse(String) Instant$
+    }
+    Money --> CurrencyCode
+    LedgerRules ..> Account
+    TransactionHasher ..> CanonicalJson
+    TransactionHasher ..> LedgerTransaction
+    RequestFingerprint ..> CanonicalJson
+```
+
+### 1.2 Provider ports and their adapters
+
+```mermaid
+classDiagram
+    direction LR
     class ClockProvider {
         <<interface>>
         +now() Instant
@@ -98,43 +196,99 @@ classDiagram
         <<interface>>
         +sha256Hex(byte[]) String
     }
+    class PasswordHasher {
+        <<interface>>
+        +hash(String) String
+        +verify(String, String) boolean
+    }
+    class TokenGenerator {
+        <<interface>>
+        +newToken() String
+    }
     class StorageProbe {
         <<interface>>
         +isReachable() boolean
     }
-    class PasswordHasher {
-        <<interface>>
-        <<planned>>
-        +hash(char[]) String
-        +verify(char[], String) boolean
-    }
-    class TokenGenerator {
-        <<interface>>
-        <<planned>>
-        +newToken() String
-    }
     class LedgerStore {
         <<interface>>
-        <<planned>>
         +write(Work~T~) T
         +read(Work~T~) T
     }
-    TransactionHasher ..> HashProvider
-    RequestFingerprint ..> HashProvider
+    class LedgerUnit {
+        <<interface>>
+        +findUser / findUserByLogin / insertUser
+        +insertSession / findSessionByTokenHash
+        +revokeSession / revokeAllSessions
+        +isCurrencySupported(currency) boolean
+        +findAccount / findSystemAccount
+        +findWallet / findWalletByUserAndCurrency / walletsOfUser / insertWallet
+        +updateBalance(accountId, long)
+        +head() LedgerHead
+        +insertTransaction / findTransaction / findReversalOf
+        +entriesOf(accountId, before, limit) List~Entry~
+        +isTransactionVisibleTo(transactionId, userId) boolean
+        +findIdempotency / insertIdempotency
+        +snapshot() LedgerSnapshot
+    }
+    class LedgerSnapshot {
+        <<record>>
+        currencies, accounts, transactions, entries
+    }
+    class StorageException
+    class StorageBusyException
+    StorageBusyException --|> StorageException
+    LedgerStore ..> LedgerUnit : Work runs with
+    LedgerUnit ..> LedgerSnapshot
+
+    class SystemClock
+    class RandomUuidGenerator
+    class Sha256HashProvider
+    class Argon2idPasswordHasher
+    class SecureRandomTokenGenerator
+    class SqliteDatabase {
+        -Connection writer
+        -BlockingQueue~Connection~ readers
+        -ReentrantLock writeLock
+        +open(Path, int, Duration) SqliteDatabase$
+        +write(Work~T~) T
+        +read(Work~T~) T
+        +isReachable() boolean
+        +close()
+    }
+    class SqliteLedgerStore {
+        +write(Work~T~) T
+        +read(Work~T~) T
+    }
+    class SqliteLedgerUnit
+    class SchemaMigrator {
+        +migrate(SqliteDatabase, List~CurrencySpec~)
+    }
+    SystemClock ..|> ClockProvider
+    RandomUuidGenerator ..|> IdGenerator
+    Sha256HashProvider ..|> HashProvider
+    Argon2idPasswordHasher ..|> PasswordHasher
+    SecureRandomTokenGenerator ..|> TokenGenerator
+    SqliteDatabase ..|> StorageProbe
+    SqliteLedgerStore ..|> LedgerStore
+    SqliteLedgerUnit ..|> LedgerUnit
+    SqliteLedgerStore --> SqliteDatabase
+    SqliteLedgerStore ..> SqliteLedgerUnit : creates per transaction
+    SchemaMigrator --> SqliteDatabase
+    SqliteDatabase ..> StorageBusyException : throws
 ```
 
-### 1.2 Application, infrastructure and HTTP
+### 1.3 Application, configuration and HTTP
 
 ```mermaid
 classDiagram
     direction TB
+    class Main {
+        +main(String[])$
+    }
     class LedgerApplication {
         +start(AppConfig) LedgerApplication$
         +port() int
         +close()
-    }
-    class Main {
-        +main(String[])$
     }
     class AppConfig {
         <<record>>
@@ -146,96 +300,128 @@ classDiagram
         +fromEnvironment() AppConfig$
         +load(Map) AppConfig$
     }
+    class ConfigException
     Main ..> ConfigLoader
     Main ..> LedgerApplication
     ConfigLoader ..> AppConfig
+    ConfigLoader ..> ConfigException : throws
 
+    class LedgerServices {
+        <<record>>
+        health, users, auth, throttle, wallets
+        transfers, funding, reversals, transactions, reconciliation
+    }
     class HealthService {
         +check() HealthReport
     }
-    class UserService {
-        <<planned>>
-        +register(RegisterRequest) UserView
-        +get(Principal, userId) UserView
-    }
-    class WalletService {
-        <<planned>>
-        +create(Principal, userId, currency) WalletView
-        +get(Principal, walletId) WalletView
-        +entries(Principal, walletId, limit, before) EntryPage
-    }
-    class TransferService {
-        <<planned>>
-        +transfer(Principal, key, TransferRequest) StoredResponse
-    }
-    class FundingService {
-        <<planned>>
-        +fund(Principal, key, walletId, FundingRequest) StoredResponse
-    }
-    class ReversalService {
-        <<planned>>
-        +reverse(Principal, key, transactionId, reason) StoredResponse
-    }
-    class TransactionPoster {
-        <<planned>>
-        +post(Connection, PostingPlan) TransactionRecord
-    }
-    class IdempotencyGuard {
-        <<planned>>
-        +lookup(Connection, principal, key, fingerprint) Optional~StoredResponse~
-        +record(Connection, principal, key, fingerprint, StoredResponse)
-    }
-    class ReconciliationService {
-        <<planned>>
-        +run() ReconciliationReport
-    }
     class AuthService {
-        <<planned>>
-        +login(loginName, password, clientIp) Session
-        +authenticateBearer(token) Principal
-        +authenticateAdmin(apiKey) Principal
+        +login(loginName, password, clientIp) LoginResult
+        +authenticateSession(token) Principal
+        +authenticateAdmin(rawKey) Principal
         +logout(Principal)
         +logoutAll(Principal)
     }
+    class AuthThrottle {
+        +checkLogin(loginName, ip)
+        +recordLoginFailure(loginName, ip)
+        +acquireRegistration(ip)
+    }
+    class UserService {
+        +register(displayName, loginName, password) User
+        +get(Principal, userId) UserProfile
+    }
+    class WalletService {
+        +create(Principal, userId, currency) Wallet
+        +get(Principal, walletId) Wallet
+        +entries(Principal, walletId, before, limit) EntryPage
+    }
+    class TransferService {
+        +transfer(Principal, key, TransferRequest) MoneyResult
+    }
+    class FundingService {
+        +fund(Principal, key, walletId, amount, currency) MoneyResult
+    }
+    class ReversalService {
+        +reverse(Principal, key, transactionId, reason) MoneyResult
+    }
+    class TransactionService {
+        +get(Principal, transactionId) String
+    }
+    class ReconciliationService {
+        +reconcile() Report
+    }
+    class IdempotencyGuard {
+        +fingerprint(canonicalInput) String
+        +replay(LedgerUnit, principal, key, fingerprint) Optional~MoneyResult~
+        +record(LedgerUnit, principal, key, fingerprint, LedgerTransaction) MoneyResult
+    }
+    class TransactionPoster {
+        +post(LedgerUnit, Posting) LedgerTransaction
+    }
+    class MoneyResult {
+        <<record>>
+        status, body, replayed, committed
+    }
+    class TransactionRepresentation {
+        +of(LedgerTransaction, reversedBy) Map$
+        +json(LedgerTransaction, reversedBy) String$
+    }
+    class TooManyRequestsException {
+        +retryAfterSeconds() long
+    }
+    class Problems
+    class BuildInfo {
+        +version() String$
+    }
+    LedgerServices *-- HealthService
+    LedgerServices *-- AuthService
+    LedgerServices *-- AuthThrottle
+    LedgerServices *-- UserService
+    LedgerServices *-- WalletService
+    LedgerServices *-- TransferService
+    LedgerServices *-- FundingService
+    LedgerServices *-- ReversalService
+    LedgerServices *-- TransactionService
+    LedgerServices *-- ReconciliationService
+    AuthService --> AuthThrottle
+    AuthThrottle ..> TooManyRequestsException : throws
     TransferService --> IdempotencyGuard
     TransferService --> TransactionPoster
     FundingService --> IdempotencyGuard
     FundingService --> TransactionPoster
     ReversalService --> IdempotencyGuard
     ReversalService --> TransactionPoster
-
-    class SqliteDatabase {
-        -Connection writer
-        -BlockingQueue~Connection~ readers
-        -ReentrantLock writeLock
-        +open(Path, int, Duration) SqliteDatabase$
-        +write(Work~T~) T
-        +read(Work~T~) T
-        +isReachable() boolean
-        +close()
-    }
-    class SchemaMigrator {
-        +CURRENT_SCHEMA_VERSION int$
-        +migrate(SqliteDatabase, List~CurrencySpec~)
-    }
-    class SystemClock
-    class RandomUuidGenerator
-    class Sha256HashProvider
-    class Argon2idPasswordHasher {
-        <<planned>>
-    }
-    SqliteDatabase ..|> StorageProbe
-    SqliteDatabase ..|> LedgerStore
-    SystemClock ..|> ClockProvider
-    RandomUuidGenerator ..|> IdGenerator
-    Sha256HashProvider ..|> HashProvider
-    Argon2idPasswordHasher ..|> PasswordHasher
-    SchemaMigrator --> SqliteDatabase
-    HealthService --> StorageProbe
+    IdempotencyGuard ..> TransactionRepresentation
+    IdempotencyGuard ..> MoneyResult
+    TransactionService ..> TransactionRepresentation
+    TransferService ..> Problems
+    LedgerApplication ..> LedgerServices : wires
+    LedgerApplication ..> BuildInfo
 
     class HttpApi {
         +REQUEST_LOGGER String$
         +create(HealthService) Javalin$
+        +create(LedgerServices, trustedProxies) Javalin$
+    }
+    class LedgerRoutes {
+        TRANSACTION_LOGGER String$
+        routes() List~Route~
+    }
+    class Endpoint {
+        builder(AuthService, Access, Action) Builder$
+        +handle(Context)
+    }
+    class BodySchema {
+        of() BodySchema$
+        field(name, Kind) BodySchema
+        validate(byte[], optional) Validated
+    }
+    class JsonBody {
+        parse(byte[]) JsonBody$
+        get(name) Optional~Member~
+    }
+    class ClientAddress {
+        resolve(peer, forwardedHeaders) String
     }
     class RouteTable {
         +add(method, pathPattern)
@@ -251,28 +437,26 @@ classDiagram
         +envelope(ErrorCode, message, details) Map$
         +write(Context, ErrorCode, message, details)$
     }
-    class HealthHandler
-    class AuthFilter {
-        <<planned>>
+    class HealthHandler {
+        +handle(Context)
     }
-    class RequestParser {
-        <<planned>>
-        +parseObject(body, schema) ParsedBody
-        +amount(JsonToken) long
-    }
+    HttpApi --> LedgerRoutes
     HttpApi --> RouteTable
     HttpApi --> RequestIds
     HttpApi --> LogSanitizer
     HttpApi --> ErrorResponses
     HttpApi --> HealthHandler
-    HttpApi --> AuthFilter
+    LedgerRoutes --> "1..*" Endpoint
+    LedgerRoutes --> ClientAddress
+    LedgerRoutes --> LedgerServices
+    Endpoint --> BodySchema
+    Endpoint --> AuthService : authenticates
+    BodySchema --> JsonBody
     HealthHandler --> HealthService
-    AuthFilter --> AuthService
-    LedgerApplication --> SqliteDatabase
     LedgerApplication --> HttpApi
 ```
 
-The two diagrams show one model; they are split only for readability. `SqliteDatabase` already provides `write`/`read`; extracting the planned `LedgerStore` port is a Stage 3 task, after which the services depend on the port rather than the class. `domain` has no outward arrows except to the JDK; `application` depends on `domain` and the provider ports; `infrastructure` implements the ports ([ADR-0002](../adr/0002-layered-hexagonal-architecture.md)).
+The three diagrams show one model; they are split only for readability. Services depend on the `LedgerStore` and `LedgerUnit` ports, never on SQLite classes: `SqliteLedgerStore` runs each `Work` against a fresh `SqliteLedgerUnit` bound to the connection that `SqliteDatabase` hands out. `domain` has no outward arrows except to the JDK; `application` depends on `domain` and the provider ports; `infrastructure` implements the ports; `http` depends on `application` ([ADR-0002](../adr/0002-layered-hexagonal-architecture.md)). `LedgerApplication` is the only class that names concrete adapters.
 
 ---
 
