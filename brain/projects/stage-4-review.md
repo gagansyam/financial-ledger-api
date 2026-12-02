@@ -7,7 +7,7 @@ status: completed
 
 # Stage 4 Review: Release Verification, Performance and Documentation
 
-Review note for SB-2 and PC-2. Tracker: [[projects/stage-4-release]]. Evidence: `docs/testing.md` §6–§7, `docs/perf/perf-results.json`, `docs/skill_evaluations.md` (Stage 4), `docs/defect_log.md`, `docs/traceability.md`, `README.md`, `scripts/demo.py`, `scripts/perf_run.py`.
+Review note for SB-2 and PC-2. Tracker: [[projects/stage-4-release]]. Evidence: `docs/testing.md` §6–§7, `docs/perf/perf-results.json`, `docs/skill_evaluations.md` (Stage 4), `docs/defects.md`, `docs/traceability.md`, `README.md`, `scripts/demo.py`, `scripts/perf_run.py`.
 
 ## 1. What Worked
 * **Checking traceability first.** Comparing `docs/traceability.md` with SRS §8.1 and §11.1 at the start of Stage 4 found missing tests for `FR-1.4` (wallet and account created atomically), `FR-5.5` (reconciliation returns 200 for both results and 500 on a read fault) and `NFR-SEC-3` (bound SQL parameters), plus stale commands in `AGENTS.md`. All four were closed before the release work.

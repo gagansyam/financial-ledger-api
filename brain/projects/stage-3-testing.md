@@ -16,7 +16,7 @@ SRS §11.2 Stage 3 deliverables: a continuous testing and CI plan with results, 
 | Continuous testing and CI plan, with results | [`docs/testing.md`](../../docs/testing.md), `.github/workflows/ci.yml` | Done |
 | `simulate-transfer` skill and script | `skills/simulate-transfer/SKILL.md`, `scripts/simulate_transfer.py` | Done; runs in CI on Linux and Windows |
 | Skill evaluations (SK-7) | [`docs/skill_evaluations.md`](../../docs/skill_evaluations.md), Stage 3 section | Done |
-| Defect log and regression guards (PC-10, TQ-8) | [`docs/defect_log.md`](../../docs/defect_log.md) | Done; issue and PR links to add |
+| Defect log and regression guards (PC-10, TQ-8) | [`docs/defects.md`](../../docs/defects.md) | Done; issue and PR links to add |
 | Traceability update | [`docs/traceability.md`](../../docs/traceability.md) | Done |
 | Reconciliation evidence on clean, empty, concurrent and corrupted ledgers (§8.1) | `ReconciliationIntegrationTest`, `ReconciliationCorruptionTest`, `LedgerFlowSystemTest` | Done |
 | Exact totals beyond 2^53 − 1 (TQ-6) | `ReconciliationIntegrationTest.aggregateTotalsBeyondTwoToTheFiftyThreeAreExact` | Done |
