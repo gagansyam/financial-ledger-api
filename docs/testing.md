@@ -52,7 +52,7 @@ Crash tests distinguish the two failure kinds the SRS names. `FaultInjectionTest
 | Brain, skills, ADRs and lint | `ubuntu-latest` | `validate_skills.py`, `validate_brain.py`, `validate_adrs.py`, `flake8 scripts/`, and a grep that fails on floating-point types in the domain and application packages |
 | Secret scan | `ubuntu-latest` | gitleaks over the full history |
 
-Every job starts from a fresh checkout and every database it creates lives in a temporary directory on the runner (TQ-5). Branch protection on `main` should require all three jobs before merge (PC-8).
+Every job starts from a fresh checkout and every database it creates lives in a temporary directory on the runner (TQ-5). Branch protection is not enabled on `main`, so a green run is checked by the reviewer before merging rather than enforced by GitHub (PC-8).
 
 ## 5. Running Locally
 
@@ -114,7 +114,7 @@ python3 scripts/validate_skills.py && python3 scripts/validate_brain.py && pytho
 
 ### 6.2 Skills, Validators and the Contract Mutation Check
 
-`simulate-transfer` (25/25 steps), `local-check` and `demo.py` all report `PASS`; `validate_skills.py` (5 skills), `validate_brain.py` (30 notes), `validate_adrs.py` (13 ADRs) and `flake8 scripts/` pass. Outputs are in `docs/skill_evaluations.md` (Stage 4).
+`simulate-transfer` (25/25 steps), `local-check` and `demo.py` all report `PASS`; `validate_skills.py` (5 skills), `validate_brain.py` (31 notes), `validate_adrs.py` (13 ADRs) and `flake8 scripts/` pass. Outputs are in `docs/skill_evaluations.md` (Stage 4).
 
 `OpenApiConformanceSystemTest` was checked against two deliberate spec mutations. Removing the documented `404` from `GET /users/{userId}` failed it with `returned undocumented status 404`; removing `Wallet.balance` failed it with `$.balance is not documented`. The restored spec is byte-identical to the original and the test passes.
 
